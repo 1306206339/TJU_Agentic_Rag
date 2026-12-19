@@ -1,4 +1,6 @@
-# Enterprise Agentic RAG Starter
+# TJU_Agentic_Rag
+服务于天津大学的校园知识检索
+
 
 A production-minded starter project for an **enterprise Agentic RAG** system following this backbone:
 
