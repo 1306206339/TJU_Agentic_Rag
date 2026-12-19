@@ -36,7 +36,7 @@ def suggest_tool_call(query: str, query_analysis: dict[str, Any]) -> ToolSelecti
             force_execute=True,
         )
 
-    if any(term in normalized for term in ("联系方式", "电话", "联系谁", "咨询电话")):
+    if any(term in normalized for term in ("联系方式", "电话", "联系谁", "怎么联系", "如何联系")):
         contact = match_contact(normalized)
         if contact:
             return ToolSelection(
@@ -66,7 +66,10 @@ def suggest_tool_call(query: str, query_analysis: dict[str, Any]) -> ToolSelecti
         )
 
     service = match_service(normalized)
-    if service and any(term in normalized for term in ("系统", "服务", "入口")):
+    online_service = any(term in normalized for term in ("系统", "平台", "网站", "小程序"))
+    asks_for_access = any(term in normalized for term in ("怎么进", "哪里进"))
+    asks_for_service = any(term in normalized for term in ("在哪办", "去哪里办", "用哪个系统"))
+    if service and (asks_for_service or (online_service and asks_for_access)):
         return ToolSelection(
             tool_name="recommend_service_entry",
             arguments={"service": service["service"], "campus": campus},
@@ -81,5 +84,9 @@ def suggest_tool_call(query: str, query_analysis: dict[str, Any]) -> ToolSelecti
                 tool_name="query_service_contact",
                 arguments={"department": contact["department"]},
             )
+
+    # For requests outside the live directory, only search accessible documents.
+    if any(term in normalized for term in ("电话", "怎么联系", "如何联系", "营业到几点", "营业时间")):
+        return ToolSelection("search_docs", {"query": normalized}, force_execute=True)
 
     return None

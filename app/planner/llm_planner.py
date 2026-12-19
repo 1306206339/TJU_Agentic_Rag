@@ -8,6 +8,7 @@ import httpx
 
 from app.core.config import get_settings
 from app.tools.registry import ToolRegistry
+from app.tools.tool_selector import suggest_tool_call
 
 PlannerAction = Literal["answer", "clarify", "retrieve_more", "execute_tool", "deny"]
 QueryClarity = Literal["clear", "unclear"]
@@ -220,7 +221,8 @@ class RulePlanner:
     def _requested_action(self, *, query: str, task_type: str) -> PlannerAction | None:
         if task_type == "action_request":
             return "execute_tool"
-        if any(term in query for term in ("入口", "链接", "网址", "官网", "开到几点", "联系方式", "电话", "帮我生成报修")):
+        selection = suggest_tool_call(query, {})
+        if selection and selection.force_execute:
             return "execute_tool"
         return None
 
@@ -272,8 +274,6 @@ class RulePlanner:
         return " ".join(part for part in parts if part)
 
     def _pick_tool_by_rule(self, query: str, query_analysis: dict[str, Any]) -> dict[str, Any]:
-        from app.tools.tool_selector import suggest_tool_call
-
         selection = suggest_tool_call(query, query_analysis)
         if selection is None:
             return {"tool_name": "create_ticket_draft", "tool_arguments": {"title": "Agent-created task draft", "body": query}}
@@ -302,7 +302,7 @@ class OpenAIPlanner:
         allow_retrieve_more: bool,
         available_tools: list[dict[str, Any]],
     ) -> PlannerDecision:
-        if not self.enabled:
+        if risk_level == "high" or not self.enabled:
             return self.fallback.plan(
                 query=query,
                 task_type=task_type,

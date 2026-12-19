@@ -9,6 +9,7 @@ COPY pyproject.toml README.md ./
 COPY app ./app
 COPY configs ./configs
 COPY scripts ./scripts
+COPY mcp_servers ./mcp_servers
 COPY data ./data
 
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -e .

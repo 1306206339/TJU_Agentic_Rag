@@ -97,6 +97,7 @@ def retrieve_candidates(state: AgentState) -> AgentState:
     candidates = retriever.retrieve(
         rewritten_queries,
         department=state.get("department"),
+        role=state.get("role", "employee"),
         filters=state.get("retrieval_filters"),
         boost_terms=state.get("boost_terms"),
         retrieval_intent=state.get("retrieval_intent"),
@@ -114,6 +115,7 @@ def retrieve_candidates(state: AgentState) -> AgentState:
                 second_pass_candidates = retriever.retrieve(
                     analysis.expanded_queries,
                     department=state.get("department"),
+                    role=state.get("role", "employee"),
                     filters=analysis.filters,
                     boost_terms=analysis.boost_terms,
                     retrieval_intent=analysis.retrieval_intent,
@@ -172,8 +174,7 @@ def plan_next_action(state: AgentState) -> AgentState:
             tool_name = selection.tool_name
             tool_arguments = selection.arguments
         else:
-            tool_name = "create_ticket_draft"
-            tool_arguments = {"title": "Agent-created task draft", "body": state["query"]}
+            next_action = "clarify"
     elif next_action == "answer":
         selection = suggest_tool_call(state["query"], state.get("query_analysis", {}))
         if selection is not None and selection.force_execute:
@@ -206,6 +207,12 @@ def plan_next_action(state: AgentState) -> AgentState:
     }
     if next_action == "clarify" and decision.clarification_question:
         update["clarification_question"] = decision.clarification_question
+    if next_action == "deny":
+        update.update(
+            allowed=False,
+            denial_reason=decision.reason,
+            final_answer="该请求未通过策略检查，无法执行。",
+        )
     return update
 
 
@@ -221,6 +228,7 @@ def retrieve_more(state: AgentState) -> AgentState:
     candidates = retriever.retrieve(
         rewritten_queries,
         department=state.get("department"),
+        role=state.get("role", "employee"),
         filters=analysis.filters,
         boost_terms=analysis.boost_terms,
         retrieval_intent=analysis.retrieval_intent,
@@ -254,10 +262,11 @@ def clarify(state: AgentState) -> AgentState:
 def execute_tool(state: AgentState) -> AgentState:
     registry = ToolRegistry()
     guardrails = GuardrailService()
-    tool_name = state.get("tool_name") or "create_ticket_draft"
+    tool_name = state.get("tool_name")
     valid_tool, validation_reason = registry.validate_selection(tool_name, state.get("tool_arguments", {}))
     if not valid_tool:
         return {
+            "next_action": "deny",
             "allowed": False,
             "denial_reason": validation_reason,
             "final_answer": f"工具调用参数校验失败：{validation_reason}",
@@ -273,13 +282,17 @@ def execute_tool(state: AgentState) -> AgentState:
     else:
         preview_arguments = dict(state.get("tool_arguments", {}))
 
+    if tool_name in {"search_docs", "read_doc"}:
+        preview_arguments.update(role=state.get("role", "employee"), department=state.get("department"))
+
     if tool.requires_confirmation and not state.get("confirmed_tool_call", False):
-        confirmation_id = build_confirmation_id(state["session_id"], tool_name, preview_arguments)
+        confirmation_id = build_confirmation_id()
         preview = build_tool_preview(tool_name, preview_arguments)
         return {
             "allowed": True,
             "awaiting_confirmation": True,
             "requires_confirmation": True,
+            "tool_arguments": preview_arguments,
             "confirmation_id": confirmation_id,
             "confirmation_preview": preview,
             "final_answer": preview,
@@ -292,18 +305,34 @@ def execute_tool(state: AgentState) -> AgentState:
         task_type=state.get("task_type", "action_request"),
         tool_name=tool_name,
         risk_level=state.get("risk_level", "medium"),
-        parameters={"query": state["query"], **state.get("tool_arguments", {})},
+        parameters={"query": state["query"], **preview_arguments},
     )
 
     if not decision.get("allow", False):
         return {
+            "next_action": "deny",
             "allowed": False,
             "denial_reason": decision.get("reason", "tool execution denied"),
             "final_answer": f"工具调用被策略拒绝：{decision.get('reason', 'unknown reason')}",
         }
 
-    result = tool.run(**preview_arguments)
-    formatted_result = format_mcp_tool_result(result) if "result_type" in result else str(result)
+    try:
+        result = tool.run(**preview_arguments)
+    except Exception:
+        result = {"status": "error", "tool_name": tool_name, "message": "工具调用异常"}
+    if result.get("status") == "error" or result.get("result_type") == "error":
+        return {
+            "tool_result": result,
+            "error": "tool_execution_failed",
+            "final_answer": f"工具 {tool_name} 执行失败：{result.get('message') or result.get('summary') or '未返回结果'}",
+        }
+    if tool_name == "search_docs":
+        formatted_result = "\n".join(
+            f"{item['title']}（{item['source']}）：{item['snippet']}"
+            for item in result.get("results", [])[:3]
+        ) or "没有找到可访问的相关文档。"
+    else:
+        formatted_result = format_mcp_tool_result(result) if "result_type" in result else str(result)
     return {
         "allowed": True,
         "awaiting_confirmation": False,
@@ -316,6 +345,12 @@ def execute_tool(state: AgentState) -> AgentState:
 
 
 def verify_result(state: AgentState) -> AgentState:
+    if state.get("error"):
+        return {"verification_status": "failed"}
+    if not state.get("allowed", True):
+        return {"verification_status": "denied"}
+    if state.get("awaiting_confirmation"):
+        return {"verification_status": "pending"}
     if state.get("final_answer"):
         return {"verification_status": "verified"}
     return {"verification_status": "failed", "error": "empty final answer"}
@@ -373,6 +408,7 @@ def audit_log(state: AgentState, *, db: Session) -> AgentState:
         "confirmation_preview": state.get("confirmation_preview"),
         "tool_result": state.get("tool_result"),
         "evidence": state.get("evidence", []),
+        "denial_reason": state.get("denial_reason"),
         "allowed": state.get("allowed", True),
         "verification_status": state.get("verification_status"),
     }
@@ -419,7 +455,11 @@ def build_graph(*, db: Session):
     graph.add_node("update_memory", lambda state: update_memory(state, db=db))
     graph.add_node("audit_log", lambda state: audit_log(state, db=db))
 
-    graph.add_edge(START, "load_memory")
+    graph.add_conditional_edges(
+        START,
+        lambda state: "execute_tool" if state.get("confirmed_tool_call") else "load_memory",
+        ["execute_tool", "load_memory"],
+    )
     graph.add_edge("load_memory", "resolve_context")
     graph.add_edge("resolve_context", "classify_task")
     graph.add_conditional_edges(

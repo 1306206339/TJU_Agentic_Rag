@@ -431,7 +431,7 @@
         </div>
         <div class="field">
           <label for="role">Role</label>
-          <input id="role" value="employee" />
+          <input id="role" value="student" />
         </div>
         <div class="field">
           <label for="department">Department</label>
@@ -563,7 +563,7 @@
 
       const head = document.createElement('div');
       head.className = 'message-head';
-      head.innerHTML = `<span class="message-role">${title}</span><span>${meta || timeLabel()}</span>`;
+      head.innerHTML = `<span class="message-role">${escapeHtml(title)}</span><span>${escapeHtml(meta || timeLabel())}</span>`;
       bubble.appendChild(head);
 
       const body = document.createElement('div');
@@ -574,7 +574,7 @@
       if (confirmationPreview) {
         const section = document.createElement('div');
         section.className = 'section';
-        section.innerHTML = `<h3>待确认动作</h3><div class="tool-item"><div class="tool-meta">${confirmationPreview.replace(/\n/g, '<br />')}</div></div>`;
+        section.innerHTML = `<h3>待确认动作</h3><div class="tool-item"><div class="tool-meta">${escapeHtml(confirmationPreview).replace(/\n/g, '<br />')}</div></div>`;
         bubble.appendChild(section);
       }
 
@@ -588,10 +588,10 @@
           const card = document.createElement('div');
           card.className = 'evidence-item';
           card.innerHTML = `
-            <div class="evidence-title">${item.title || item.doc_id || 'evidence'}</div>
+            <div class="evidence-title">${escapeHtml(item.title || item.doc_id || 'evidence')}</div>
             <div class="evidence-meta">
-              ${item.source || ''} · score=${typeof item.score === 'number' ? item.score.toFixed(3) : item.score}
-              ${item.snippet ? `<br />${item.snippet}` : ''}
+              ${escapeHtml(item.source || '')} · score=${typeof item.score === 'number' ? item.score.toFixed(3) : escapeHtml(item.score)}
+              ${item.snippet ? `<br />${escapeHtml(item.snippet)}` : ''}
             </div>
           `;
           list.appendChild(card);
@@ -628,7 +628,7 @@
     }
 
     function escapeHtml(text) {
-      return text
+      return String(text)
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;')

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections import Counter
 from datetime import datetime, UTC
@@ -13,13 +14,16 @@ from app.core.config import get_settings
 from app.core.models import ConversationTurn, MemoryFact, UserMemoryProfile
 
 
+logger = logging.getLogger(__name__)
+
+
 class MemoryService:
     def __init__(self) -> None:
         self.settings = get_settings()
         self._redis = self._build_redis_client()
 
     def load_context(self, *, db: Session, session_id: str, user_id: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-        short_term = self.load_short_term(session_id=session_id)
+        short_term = self.load_short_term(session_id=session_id, user_id=user_id)
         if not short_term:
             short_term = self.load_recent_long_term_turns(
                 db=db,
@@ -63,27 +67,29 @@ class MemoryService:
             "memory_context": memory_context,
         }
 
-    def load_short_term(self, *, session_id: str) -> list[dict[str, Any]]:
+    def load_short_term(self, *, user_id: str, session_id: str) -> list[dict[str, Any]]:
         if self._redis is None:
             return []
-        raw = self._redis.get(self._short_term_key(session_id))
-        if not raw:
-            return []
         try:
-            payload = json.loads(raw)
-        except json.JSONDecodeError:
+            raw = self._redis.get(self._short_term_key(user_id, session_id))
+            payload = json.loads(raw) if raw else []
+        except Exception:
+            logger.warning("Cannot read session cache, using SQL history", exc_info=True)
             return []
-        return payload if isinstance(payload, list) else []
+        return payload if isinstance(payload, list) and all(isinstance(t, dict) for t in payload) else []
 
-    def save_short_term(self, *, session_id: str, history: list[dict[str, Any]]) -> None:
+    def save_short_term(self, *, user_id: str, session_id: str, history: list[dict[str, Any]]) -> None:
         if self._redis is None:
             return
         trimmed = history[-self.settings.short_term_memory_window :]
-        self._redis.set(
-            self._short_term_key(session_id),
-            json.dumps(trimmed, ensure_ascii=False),
-            ex=self.settings.redis_session_ttl_seconds,
-        )
+        try:
+            self._redis.set(
+                self._short_term_key(user_id, session_id),
+                json.dumps(trimmed, ensure_ascii=False),
+                ex=self.settings.redis_session_ttl_seconds,
+            )
+        except Exception:
+            logger.warning("Cannot update session cache", exc_info=True)
 
     def load_recent_long_term_turns(
         self,
@@ -211,9 +217,12 @@ class MemoryService:
         db.commit()
         db.refresh(row)
 
-        history = self.load_short_term(session_id=state["session_id"])
-        history.append(self._row_to_turn(row))
-        self.save_short_term(session_id=state["session_id"], history=history)
+        if self._redis is not None:
+            history = self.load_recent_long_term_turns(
+                db=db, session_id=state["session_id"], user_id=state["user_id"],
+                limit=self.settings.short_term_memory_window,
+            )
+            self.save_short_term(session_id=state["session_id"], user_id=state["user_id"], history=history)
         self._update_user_profile(db=db, user_id=state["user_id"], turn=self._row_to_turn(row))
         self._update_memory_facts(db=db, state=state, turn_row=row)
 
@@ -301,7 +310,9 @@ class MemoryService:
             )
 
         active_task_summary = self._build_active_task_summary(state)
-        if active_task_summary:
+        if active_task_summary or self.load_active_task_memory(
+            db=db, session_id=state["session_id"], user_id=state["user_id"]
+        ):
             self._upsert_memory_fact(
                 db=db,
                 user_id=state["user_id"],
@@ -320,7 +331,7 @@ class MemoryService:
                 },
                 confidence=0.82,
                 source_turn_id=turn_row.id,
-                active=bool(state.get("awaiting_confirmation") or state.get("next_action") in {"execute_tool", "retrieve_more"}),
+                active=bool(state.get("awaiting_confirmation") or state.get("next_action") == "retrieve_more"),
             )
 
         episodic_summary = self._build_episodic_summary(state)
@@ -494,13 +505,13 @@ class MemoryService:
         except ImportError:
             return None
         try:
-            return redis.Redis.from_url(self.settings.redis_url, decode_responses=True)
+            return redis.Redis.from_url(self.settings.redis_url, decode_responses=True, socket_timeout=1, socket_connect_timeout=1)
         except Exception:
             return None
 
     @staticmethod
-    def _short_term_key(session_id: str) -> str:
-        return f"session:{session_id}:history"
+    def _short_term_key(user_id: str, session_id: str) -> str:
+        return f"session:{len(user_id)}:{user_id}:{session_id}:history"
 
     @staticmethod
     def _memory_tokens(text: str) -> set[str]:

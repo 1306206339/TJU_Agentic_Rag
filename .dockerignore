@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+.venv
+**/__pycache__
+*.db*
+.chroma
+data/chroma
+data/wiki_tjubot/raw
+data/wiki_tjubot/parsed
+data/wiki_tjubot/manifests

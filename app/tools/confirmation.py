@@ -1,17 +1,12 @@
 from __future__ import annotations
 
-import hashlib
+import secrets
 import json
 from typing import Any
 
 
-def build_confirmation_id(session_id: str, tool_name: str, arguments: dict[str, Any]) -> str:
-    payload = json.dumps(
-        {"session_id": session_id, "tool_name": tool_name, "arguments": arguments},
-        ensure_ascii=False,
-        sort_keys=True,
-    )
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+def build_confirmation_id() -> str:
+    return secrets.token_urlsafe(24)
 
 
 def build_tool_preview(tool_name: str, arguments: dict[str, Any]) -> str:

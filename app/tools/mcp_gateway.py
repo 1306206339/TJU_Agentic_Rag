@@ -105,7 +105,7 @@ class MCPGateway:
             payload = {"message": str(payload)}
 
         return MCPToolResult(
-            status=payload.get("status", "success"),
+            status="error" if getattr(result, "isError", False) else payload.get("status", "success"),
             tool_name=tool_name,
             result_type=payload.get("result_type", "text"),
             title=payload.get("title", ""),

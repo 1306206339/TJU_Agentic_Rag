@@ -2,6 +2,8 @@ services:
   api:
     build: .
     container_name: enterprise-agentic-rag-api
+    environment:
+      OPA_URL: http://opa:8181
     env_file:
       - .env
     ports:
@@ -28,6 +30,7 @@ services:
     command:
       - "run"
       - "--server"
+      - "--addr=0.0.0.0:8181"
       - "--log-level=info"
       - "/policies"
     ports:

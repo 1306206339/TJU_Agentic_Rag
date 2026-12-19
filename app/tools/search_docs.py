@@ -27,5 +27,5 @@ class SearchDocsTool(BaseTool):
     def run(self, **kwargs: Any) -> dict[str, Any]:
         query = kwargs["query"]
         department = kwargs.get("department")
-        results = self.retriever.retrieve([query], department=department)
+        results = self.retriever.retrieve([query], department=department, role=kwargs.get("role", "employee"))
         return {"results": results}

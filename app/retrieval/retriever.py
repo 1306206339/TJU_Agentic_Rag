@@ -1,13 +1,24 @@
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
+from functools import cached_property, lru_cache
+from pathlib import Path
 from typing import Any
 
 from app.core.config import get_settings
-from app.retrieval.demo_corpus import DEMO_DOCUMENTS
 from app.retrieval.bm25_index import HybridBm25Index
 from app.retrieval.chroma_store import ChromaStore
+from app.security.documents import can_read_document
+
+
+logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def _load_sparse_index(path: str, modified_ns: int) -> HybridBm25Index:
+    return HybridBm25Index(path)
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,8 +42,15 @@ class Retriever:
 
     def __init__(self) -> None:
         self.settings = get_settings()
-        self.store = ChromaStore()
-        self.bm25 = HybridBm25Index()
+
+    @cached_property
+    def store(self) -> ChromaStore:
+        return ChromaStore()
+
+    @cached_property
+    def bm25(self) -> HybridBm25Index:
+        path = Path(self.settings.retrieval_chunks_path)
+        return _load_sparse_index(str(path.resolve()), path.stat().st_mtime_ns if path.exists() else 0)
 
     def retrieve(
         self,
@@ -41,6 +59,7 @@ class Retriever:
         filters: dict[str, Any] | None = None,
         boost_terms: list[str] | None = None,
         retrieval_intent: str | None = None,
+        role: str | None = None,
     ) -> list[dict[str, Any]]:
         merged: dict[str, dict[str, Any]] = {}
         filters = filters or {}
@@ -51,53 +70,40 @@ class Retriever:
             selected_queries = self._expand_compare_queries(selected_queries)
         limit = max(1, int(self.settings.hybrid_candidate_limit * template.limit_multiplier))
 
-        try:
-            for query in selected_queries:
-                dense_rows = self.store.search(
-                    query=query,
-                    limit=limit,
-                    department=department,
-                    filters=filters,
-                )
-                sparse_rows = self.bm25.search(
-                    query=query,
-                    limit=limit,
-                    filters=filters,
-                )
-                for row in self._merge_hybrid_results(query, dense_rows, sparse_rows, template=template):
-                    existing = merged.get(row["doc_id"])
-                    if existing is None:
-                        merged[row["doc_id"]] = row
-                        continue
-                    existing["score"] = round(float(existing["score"]) + float(row["score"]), 4)
-                    existing["metadata"] = self._merge_metadata(existing.get("metadata", {}), row.get("metadata", {}))
-                    if float(row["score"]) > float(existing.get("best_rrf_score", 0.0)):
-                        existing["title"] = row["title"]
-                        existing["snippet"] = row["snippet"]
-                        existing["source"] = row["source"]
-                        existing["authority"] = row["authority"]
-                        existing["freshness_days"] = row["freshness_days"]
-                        existing["best_rrf_score"] = float(row["score"])
-        except Exception:
-            for doc in DEMO_DOCUMENTS:
-                if department and doc.get("department") != department:
+        # The owning department is a search filter only for unscoped offline calls.
+        owner = department if role is None else None
+        for query in selected_queries:
+            try:
+                dense_rows = self.store.search(query=query, limit=limit, department=owner, filters=filters)
+            except Exception:
+                logger.warning("Dense retrieval unavailable", exc_info=True)
+                dense_rows = []
+            try:
+                sparse_rows = self.bm25.search(query=query, limit=limit, filters=filters)
+            except Exception:
+                logger.warning("Sparse retrieval unavailable", exc_info=True)
+                sparse_rows = []
+            if role is not None:
+                dense_rows = [row for row in dense_rows if can_read_document(row["metadata"], role, department)]
+                sparse_rows = [row for row in sparse_rows if can_read_document(row["metadata"], role, department)]
+            for row in self._merge_hybrid_results(query, dense_rows, sparse_rows, template=template):
+                existing = merged.get(row["doc_id"])
+                if existing is None:
+                    merged[row["doc_id"]] = row
                     continue
-                joined = " ".join(selected_queries)
-                score = sum(keyword in (doc["text"] + doc["title"]) for keyword in joined.split()) / 10.0
-                merged[doc["id"]] = {
-                    "doc_id": doc["id"],
-                    "title": doc["title"],
-                    "snippet": doc["text"][:300],
-                    "source": doc["source"],
-                    "score": float(score),
-                    "authority": doc.get("authority", 1),
-                    "freshness_days": doc.get("freshness_days", 9999),
-                    "metadata": {**doc, "retrieval_fusion": "fallback"},
-                }
+                existing["score"] = round(float(existing["score"]) + float(row["score"]), 4)
+                existing["metadata"] = self._merge_metadata(existing.get("metadata", {}), row.get("metadata", {}))
+                if float(row["score"]) > float(existing.get("best_rrf_score", 0.0)):
+                    existing["title"] = row["title"]
+                    existing["snippet"] = row["snippet"]
+                    existing["source"] = row["source"]
+                    existing["authority"] = row["authority"]
+                    existing["freshness_days"] = row["freshness_days"]
+                    existing["best_rrf_score"] = float(row["score"])
 
         filtered = self._filter_with_fallback(
             list(merged.values()),
-            department=department,
+            department=owner,
             filters=filters,
             retrieval_intent=retrieval_intent,
         )
@@ -118,11 +124,14 @@ class Retriever:
     def _expand_compare_queries(self, queries: list[str]) -> list[str]:
         expanded = list(queries)
         for query in queries[:2]:
-            entities = re.findall(r"[\u4e00-\u9fffA-Za-z0-9]{2,12}", query)
-            for entity in entities[:3]:
-                if entity not in {"有什么", "区别", "差异", "对比"}:
-                    expanded.append(entity)
-                    expanded.append(f"{entity} 规定")
+            subject = re.sub(r"^(?:请|帮我)?(?:比较|对比)(?:一下)?", "", query.strip())
+            subject = re.split(r"(?:有何|有什么|有哪些|的)?(?:区别|差异|不同|异同|对比)|[？?，,]", subject)[0]
+            entities = re.split(r"和|与|跟|及|、|\bvs\.?\b", subject, flags=re.I)
+            if len(entities) >= 2:
+                for entity in entities[:3]:
+                    entity = entity.strip()
+                    if entity:
+                        expanded.extend([entity, f"{entity} 规定"])
         deduped: list[str] = []
         for query in expanded:
             if query and query not in deduped:

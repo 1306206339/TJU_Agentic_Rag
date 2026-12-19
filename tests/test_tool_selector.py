@@ -18,3 +18,9 @@ def test_selector_picks_repair_draft_tool():
     selection = suggest_tool_call("帮我生成宿舍空调报修内容", {"retrieval_intent": "process"})
     assert selection is not None
     assert selection.tool_name == "create_repair_draft"
+
+
+def test_service_mentions_do_not_override_policy_or_process_questions():
+    for query in ("图书馆读者服务管理办法主要讲什么？", "选课系统怎么登录？", "图书馆门禁怎么进？"):
+        assert suggest_tool_call(query, {}) is None
+    assert suggest_tool_call("选课系统怎么进？", {}).tool_name == "recommend_service_entry"

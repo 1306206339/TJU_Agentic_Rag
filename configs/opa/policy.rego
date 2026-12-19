@@ -23,7 +23,7 @@ allow := {"allow": true, "reason": "read tool allowed"} if {
 
 allow := {"allow": true, "reason": "draft tool allowed"} if {
   input.tool_name in draft_tools
-  input.role in {"employee", "manager"}
+  input.role in {"employee", "manager", "student", "staff"}
 }
 
 allow := {"allow": true, "reason": "writer role allowed"} if {

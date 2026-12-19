@@ -324,3 +324,10 @@ def test_compare_queries_expand_into_entity_subqueries():
     retriever = Retriever()
     expanded = retriever._expand_compare_queries(["保研和转专业有什么区别？"])
     assert any("保研" == item or "推免" == item for item in expanded)
+
+
+def test_comparison_preserves_both_sides_and_original():
+    query = "请对比一下保研与转专业的区别"
+    expanded = Retriever()._expand_compare_queries([query])
+    assert expanded[0] == query
+    assert {"保研", "转专业"} <= set(expanded)

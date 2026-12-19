@@ -62,7 +62,7 @@ class ToolRegistry:
         for key, value in arguments.items():
             definition = properties.get(key)
             if definition is None:
-                continue
+                return False, f"unknown_argument:{key}"
             expected_type = definition.get("type")
             if expected_type == "string" and not isinstance(value, str):
                 return False, f"invalid_type:{key}"

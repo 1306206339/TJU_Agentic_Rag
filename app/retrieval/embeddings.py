@@ -1,15 +1,18 @@
 import hashlib
 import logging
+from functools import lru_cache
 from math import sqrt
 
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-try:
+
+@lru_cache(maxsize=1)
+def _load_model(name: str):
     from sentence_transformers import SentenceTransformer
-except ImportError:  # pragma: no cover - optional dependency fallback
-    SentenceTransformer = None
+
+    return SentenceTransformer(name)
 
 
 class DeterministicEmbedder:
@@ -46,12 +49,10 @@ class BgeM3Embedder:
         self._fallback = DeterministicEmbedder(dim=self.dim)
         self._model = None
 
-        if SentenceTransformer is None:
-            logger.warning("sentence-transformers is not installed; falling back to DeterministicEmbedder")
+        if self.model_name == "deterministic":
             return
-
         try:
-            self._model = SentenceTransformer(self.model_name, trust_remote_code=True)
+            self._model = _load_model(self.model_name)
         except Exception as exc:  # pragma: no cover - runtime environment dependent
             logger.warning("Failed to load %s, using fallback embedder: %s", self.model_name, exc)
             self._model = None

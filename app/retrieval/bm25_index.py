@@ -28,7 +28,7 @@ class HybridBm25Index:
         self.chunks_path = Path(chunks_path or settings.retrieval_chunks_path)
         self.documents = self._load_documents()
         self.tokens = [tokenize(doc["text"]) for doc in self.documents]
-        self._bm25 = BM25Okapi(self.tokens) if BM25Okapi is not None and self.tokens else None
+        self._bm25 = BM25Okapi(self.tokens) if BM25Okapi is not None and any(self.tokens) else None
 
     def _load_documents(self) -> list[dict[str, Any]]:
         if not self.chunks_path.exists():
@@ -50,10 +50,15 @@ class HybridBm25Index:
         filtered_docs = self._filter_documents(filters)
         if not filtered_docs:
             return []
-        filtered_tokens = [tokenize(doc["text"]) for doc in filtered_docs]
+        if filtered_docs is self.documents:
+            filtered_tokens = self.tokens
+            index = self._bm25
+        else:
+            filtered_tokens = [tokenize(doc["text"]) for doc in filtered_docs]
+            index = BM25Okapi(filtered_tokens) if BM25Okapi and any(filtered_tokens) else None
 
-        if BM25Okapi is not None and filtered_tokens:
-            scores = BM25Okapi(filtered_tokens).get_scores(query_tokens)
+        if index is not None:
+            scores = index.get_scores(query_tokens)
         else:
             scores = [self._fallback_score(query_tokens, doc_tokens) for doc_tokens in filtered_tokens]
 

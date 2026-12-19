@@ -16,7 +16,7 @@ A production-minded starter project for an **enterprise Agentic RAG** system fol
 
 ## What is included
 
-- FastAPI app with `/healthz`, `/api/v1/query`, `/api/v1/graph`
+- FastAPI app with `/api/v1/healthz`, `/api/v1/query`, `/api/v1/graph`
 - LangGraph workflow with explicit task state
 - Query rewriting + multi-query retrieval
 - Evidence scoring based on relevance, freshness, authority, and permission fit
@@ -44,7 +44,7 @@ To enable LLM multi-query rewriting later, fill the following in `.env`:
 ```bash
 ENABLE_LLM_MULTI_QUERY=true
 OPENAI_API_KEY=your_api_key
-OPENAI_BASE_URL=https://chatapi.zjt66.top/v1
+OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_MODEL=gpt-5-mini
 ```
 
@@ -70,6 +70,7 @@ CAMPUS_MCP_SERVER_SCRIPT=mcp_servers/campus_assistant_server.py
 Open:
 
 - API docs: `http://localhost:8000/docs`
+- Chat console: `http://localhost:8000/api/v1/chat`
 - Debug console: `http://localhost:8000/api/v1/debug`
 - OPA playground: `http://localhost:8181`
 - Chroma persistence path: `./.chroma`
@@ -88,13 +89,63 @@ curl -X POST http://localhost:8000/api/v1/query   -H 'Content-Type: application/
   }'
 ```
 
-## Suggested next steps
+## Campus data and access
 
-1. Replace the deterministic demo embedder with your production embedding model.
-2. Replace demo document loaders with connectors to Confluence/SharePoint/Jira/DB.
-3. Add Redis checkpoints and LangGraph persistence for long-running tasks.
-4. Add a stronger reranker (cross-encoder or LLM judge) and richer eval datasets.
-5. Expand OPA policies and approval workflows for high-risk tools.
+The repository includes the service catalog and evaluation fixtures. Generated Wiki
+pages, chunks, local databases, Chroma indexes and credentials stay on the host.
+To build the campus index from a fresh checkout, run these commands from the root
+with the project installed and access to the public Wiki.
+
+```bash
+python scripts/discover_tjubot_urls.py
+python scripts/crawl_tjubot_pages.py
+python scripts/parse_tjubot_pages.py
+python scripts/build_tjubot_chunks.py
+python scripts/ingest_tjubot_chunks.py
+```
+
+Use `student` or `staff` with department `campus` for the campus corpus. The finance
+example uses `employee` with department `finance`. Internal documents require both
+role and department membership. Public documents are readable by all roles.
+The demo API accepts user identity and role from the request body. Authenticate users
+and inject verified identity attributes at a trusted gateway before external deployment.
+
+Use the same embedding model for ingestion and query. For offline smoke tests,
+set `EMBEDDING_MODEL_NAME=deterministic` and use a separate `CHROMA_PATH`.
+These vectors cannot measure semantic quality. Check logs for model load failures.
+
+## Confirmation and session storage
+
+Call `POST /api/v1/query` with a request such as the following.
+
+```json
+{
+  "query": "帮我生成报修草稿，宿舍空调坏了",
+  "session_id": "repair-demo",
+  "user": {"user_id": "s01", "role": "student", "department": "campus"}
+}
+```
+
+After reviewing the preview, send the same `session_id` and `user` plus the returned
+`confirmation_id` to `POST /api/v1/confirm`. A new query in the same user session
+supersedes the previous preview. Confirmation consumes the ID before execution
+and checks policy again. If execution fails, request a fresh preview before retrying.
+Repair drafts are available to students, staff, employees and managers. Ticket
+drafts require a manager. Neither draft submits a real ticket.
+
+Redis is optional. SQL stores the durable conversation history. New databases
+have a unique constraint on `task_sessions(session_id, user_id)`. For existing
+databases, check for duplicates and resolve them before adding the index.
+
+```sql
+SELECT session_id, user_id, COUNT(*) FROM task_sessions
+GROUP BY session_id, user_id HAVING COUNT(*) > 1;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_task_sessions_session_user
+ON task_sessions(session_id, user_id);
+```
+
+Run isolated tests with `pip install -e '.[dev]'` and `python -m pytest -q`.
+The test suite uses temporary storage and disables external model calls.
 
 ## Formal eval and public data sync
 
@@ -109,5 +160,3 @@ Refresh public campus contacts and library info from official pages:
 ```bash
 python scripts/sync_campus_public_data.py
 ```
-
-When a tool requires confirmation, first call `/api/v1/query`, then call `/api/v1/confirm` with the returned `confirmation_id`.
