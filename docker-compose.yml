@@ -1,0 +1,39 @@
+services:
+  api:
+    build: .
+    container_name: enterprise-agentic-rag-api
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - opa
+
+  postgres:
+    image: postgres:16
+    container_name: enterprise-agentic-rag-postgres
+    environment:
+      POSTGRES_DB: agentic_rag
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: agent
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  opa:
+    image: openpolicyagent/opa:latest
+    container_name: enterprise-agentic-rag-opa
+    command:
+      - "run"
+      - "--server"
+      - "--log-level=info"
+      - "/policies"
+    ports:
+      - "8181:8181"
+    volumes:
+      - ./configs/opa:/policies
+
+volumes:
+  pg_data:

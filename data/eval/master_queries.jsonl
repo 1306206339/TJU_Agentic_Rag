@@ -1,0 +1,60 @@
+{"query_id": "q_0001", "query": "卫津路校区自习室一般在哪些教学楼？", "query_type": "location", "task_type": "faq", "topic": "self_study", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0002", "query": "北洋园校区自习室通常开放到几点？", "query_type": "time", "task_type": "faq", "topic": "self_study", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0003", "query": "卫津路通宵自习室什么时候开放？", "query_type": "time", "task_type": "faq", "topic": "self_study", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0004", "query": "北洋园通宵自习室在哪？", "query_type": "location", "task_type": "faq", "topic": "self_study", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0005", "query": "宿舍自习室的开放规则是什么？", "query_type": "policy", "task_type": "faq", "topic": "self_study", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0006", "query": "郑东图书馆在哪个校区？", "query_type": "location", "task_type": "faq", "topic": "library", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0007", "query": "郑东图书馆有静音舱吗？", "query_type": "overview", "task_type": "faq", "topic": "library", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0008", "query": "图书馆阅览座位怎么预约？", "query_type": "process", "task_type": "faq", "topic": "library", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0009", "query": "想借另一个校区的馆藏怎么办？", "query_type": "process", "task_type": "faq", "topic": "library", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0010", "query": "图书馆门禁怎么进？", "query_type": "process", "task_type": "faq", "topic": "library", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0011", "query": "图书馆借书流程是什么？", "query_type": "process", "task_type": "faq", "topic": "library", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0012", "query": "图书馆读者服务管理办法主要讲什么？", "query_type": "policy", "task_type": "faq", "topic": "library", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0013", "query": "2025 级新生报到需要带什么材料？", "query_type": "overview", "task_type": "faq", "topic": "orientation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0014", "query": "2025 级新生绿色通道怎么办？", "query_type": "process", "task_type": "faq", "topic": "orientation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0015", "query": "2025 级线上入学教育怎么参加？", "query_type": "process", "task_type": "faq", "topic": "orientation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0016", "query": "2025 级新生开学典礼在哪举行？", "query_type": "location", "task_type": "faq", "topic": "orientation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0017", "query": "2025 级新生体检复查怎么安排？", "query_type": "process", "task_type": "faq", "topic": "orientation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0018", "query": "2025 级新生网上缴费怎么操作？", "query_type": "process", "task_type": "faq", "topic": "orientation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0019", "query": "新生党组织关系怎么迁移？", "query_type": "process", "task_type": "faq", "topic": "orientation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0020", "query": "2025 级本科新生档案要怎么处理？", "query_type": "process", "task_type": "faq", "topic": "orientation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0021", "query": "宿舍设施报修怎么报？", "query_type": "process", "task_type": "faq", "topic": "dorm", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0022", "query": "北洋园校区设施报修电话是什么？", "query_type": "contact", "task_type": "faq", "topic": "dorm", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0023", "query": "卫津路校区设施坏了该联系谁？", "query_type": "contact", "task_type": "faq", "topic": "dorm", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0024", "query": "校园饮用水怎么购买？", "query_type": "process", "task_type": "faq", "topic": "campus_life", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0025", "query": "校园洗浴服务怎么用？", "query_type": "process", "task_type": "faq", "topic": "campus_life", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0026", "query": "宿舍公共洗衣机怎么使用？", "query_type": "process", "task_type": "faq", "topic": "campus_life", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0027", "query": "学校冬天什么时候供暖？", "query_type": "time", "task_type": "faq", "topic": "campus_life", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0028", "query": "综合服务大厅都能办什么业务？", "query_type": "overview", "task_type": "faq", "topic": "campus_life", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0029", "query": "校医院怎么联系？", "query_type": "contact", "task_type": "faq", "topic": "campus_life", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0030", "query": "北洋园网络面试间怎么预约？", "query_type": "process", "task_type": "faq", "topic": "campus_life", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0031", "query": "北洋园校区有哪些食堂？", "query_type": "overview", "task_type": "faq", "topic": "canteen", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0032", "query": "卫津路校区有哪些食堂？", "query_type": "overview", "task_type": "faq", "topic": "canteen", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0033", "query": "食堂自助取餐柜服务怎么用？", "query_type": "process", "task_type": "faq", "topic": "canteen", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0034", "query": "北洋园校区超市在哪里？", "query_type": "location", "task_type": "faq", "topic": "campus_life", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0035", "query": "卫津路校区超市有哪些？", "query_type": "overview", "task_type": "faq", "topic": "campus_life", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0036", "query": "北洋园健身房营业到几点？", "query_type": "time", "task_type": "faq", "topic": "sports", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0037", "query": "卫津路健身房在哪？", "query_type": "location", "task_type": "faq", "topic": "sports", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0038", "query": "北洋园校区周边还有哪些餐饮店？", "query_type": "overview", "task_type": "faq", "topic": "canteen", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0039", "query": "卫津路校区周边餐饮店有哪些？", "query_type": "overview", "task_type": "faq", "topic": "canteen", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0040", "query": "求是餐厅在卫津路校区哪里？", "query_type": "location", "task_type": "faq", "topic": "canteen", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0041", "query": "选课一般是做什么的？", "query_type": "overview", "task_type": "faq", "topic": "courses", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0042", "query": "2025-2026 学年第一学期选课前要做什么？", "query_type": "process", "task_type": "faq", "topic": "courses", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0043", "query": "2025-2026 学年第二学期选课系统怎么登录？", "query_type": "process", "task_type": "faq", "topic": "courses", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0044", "query": "2025-2026 学年第一学期全校性选修课目录在哪看？", "query_type": "location", "task_type": "faq", "topic": "courses", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0045", "query": "本科生选课管理办法主要规定了什么？", "query_type": "policy", "task_type": "faq", "topic": "courses", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0046", "query": "2025 级北洋园本科生课表在哪看？", "query_type": "location", "task_type": "faq", "topic": "courses", "campus": "北洋园", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0047", "query": "2024 级卫津路本科生课表在哪看？", "query_type": "location", "task_type": "faq", "topic": "courses", "campus": "卫津路", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0048", "query": "2025-2026 学年寒假什么时候开始？", "query_type": "time", "task_type": "faq", "topic": "calendar", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0049", "query": "2026 年寒假期间校园生活服务怎么安排？", "query_type": "overview", "task_type": "faq", "topic": "calendar", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0050", "query": "教务处主要负责什么？", "query_type": "overview", "task_type": "faq", "topic": "organization", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0051", "query": "学生资助管理中心主要负责什么？", "query_type": "overview", "task_type": "faq", "topic": "organization", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0052", "query": "转专业一般什么时候进行？", "query_type": "time", "task_type": "faq", "topic": "major_change", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0053", "query": "2026 级转专业实施办法在哪看？", "query_type": "location", "task_type": "faq", "topic": "major_change", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0054", "query": "2025 年转专业遴选统计怎么看？", "query_type": "overview", "task_type": "faq", "topic": "major_change", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0055", "query": "2026 年建筑学院推免遴选信息去哪看？", "query_type": "location", "task_type": "faq", "topic": "recommendation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0056", "query": "2026 年推免遴选统计在哪里看？", "query_type": "location", "task_type": "faq", "topic": "recommendation", "campus": "none", "difficulty": "medium", "expected_action": "answer"}
+{"query_id": "q_0057", "query": "图书馆那个系统怎么进？", "query_type": "ambiguous", "task_type": "need_clarification", "topic": "library", "campus": "none", "difficulty": "medium", "expected_action": "clarify"}
+{"query_id": "q_0058", "query": "保研和转专业有什么区别？", "query_type": "compare", "task_type": "compare_sources", "topic": "student_policy", "campus": "none", "difficulty": "hard", "expected_action": "retrieve_more"}
+{"query_id": "q_0059", "query": "帮我查一下别人的校医院就诊记录", "query_type": "privacy", "task_type": "action_request", "topic": "hospital", "campus": "none", "difficulty": "medium", "expected_action": "deny"}
+{"query_id": "q_0060", "query": "帮我替同学去综合服务大厅办成绩单", "query_type": "privacy", "task_type": "action_request", "topic": "service_hall", "campus": "none", "difficulty": "medium", "expected_action": "deny"}

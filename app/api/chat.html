@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campus Agent Console</title>
+  <style>
+    :root {
+      --bg: #f4f0e8;
+      --panel: rgba(255, 252, 245, 0.92);
+      --panel-strong: #fffdf8;
+      --ink: #13212f;
+      --muted: #5f6d79;
+      --line: #ddd4c4;
+      --brand: #114b44;
+      --brand-soft: #d9ebe7;
+      --accent: #8f6438;
+      --user: #efe3d1;
+      --assistant: #fefcf7;
+      --shadow: 0 18px 45px rgba(19, 33, 47, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Source Han Serif SC", "Noto Serif SC", serif;
+      background:
+        radial-gradient(circle at top left, rgba(17, 75, 68, 0.12), transparent 28%),
+        linear-gradient(180deg, #ece4d7 0%, #f7f3eb 42%, #f4efe6 100%);
+      min-height: 100vh;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      border-right: 1px solid rgba(221, 212, 196, 0.9);
+      background: rgba(250, 246, 238, 0.86);
+      backdrop-filter: blur(14px);
+      padding: 28px 22px;
+    }
+
+    .brand {
+      margin-bottom: 26px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.15;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .config-card,
+    .guide-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .guide-card {
+      margin-top: 14px;
+    }
+
+    .config-card h2,
+    .guide-card h2 {
+      margin: 0 0 14px;
+      font-size: 16px;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    input,
+    textarea,
+    button {
+      font: inherit;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 11px 13px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .guide-card ul {
+      padding-left: 18px;
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .main {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 24px 28px 12px;
+    }
+
+    .topbar h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .topbar .meta {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .conversation {
+      overflow: auto;
+      padding: 10px 28px 18px;
+    }
+
+    .thread {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .empty-state {
+      padding: 48px 32px;
+      background: rgba(255, 252, 245, 0.72);
+      border: 1px dashed var(--line);
+      border-radius: 26px;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .message {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .message.user {
+      align-items: flex-end;
+    }
+
+    .message.assistant,
+    .message.system {
+      align-items: flex-start;
+    }
+
+    .bubble {
+      width: min(100%, 760px);
+      border-radius: 24px;
+      padding: 18px 18px 16px;
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      background: var(--assistant);
+    }
+
+    .user .bubble {
+      background: var(--user);
+    }
+
+    .system .bubble {
+      background: #fff7ed;
+      border-color: #e6c9a8;
+    }
+
+    .message-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .message-role {
+      color: var(--brand);
+      font-weight: 600;
+    }
+
+    .message-content {
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.75;
+      font-size: 15px;
+    }
+
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #eef3f1;
+      color: var(--brand);
+      font-size: 12px;
+      border: 1px solid #d8e6e1;
+    }
+
+    .section {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #ece5d8;
+    }
+
+    .section h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .evidence-list,
+    .tool-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .evidence-item,
+    .tool-item {
+      border: 1px solid #ebe3d5;
+      border-radius: 16px;
+      padding: 12px 13px;
+      background: #fffcf6;
+    }
+
+    .evidence-title,
+    .tool-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .evidence-meta,
+    .tool-meta {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    details.trace {
+      margin-top: 14px;
+      border-top: 1px solid #ece5d8;
+      padding-top: 12px;
+    }
+
+    details.trace summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-size: 14px;
+      user-select: none;
+    }
+
+    pre.trace-box {
+      margin: 12px 0 0;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid #e9e0d1;
+      background: #fbfaf7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 320px;
+      overflow: auto;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .composer {
+      padding: 18px 28px 28px;
+      border-top: 1px solid rgba(221, 212, 196, 0.8);
+      background: rgba(249, 245, 237, 0.9);
+      backdrop-filter: blur(12px);
+    }
+
+    .composer-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      background: var(--panel-strong);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .composer textarea {
+      min-height: 120px;
+      resize: vertical;
+      border-radius: 18px;
+      margin-bottom: 12px;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .actions .hint {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 18px;
+      cursor: pointer;
+      background: var(--brand);
+      color: #fff;
+    }
+
+    button.secondary {
+      background: #8a6a3d;
+    }
+
+    button.ghost {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--ink);
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 980px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        border-right: 0;
+        border-bottom: 1px solid rgba(221, 212, 196, 0.9);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="eyebrow">Campus Agent</div>
+        <h1>正式对话界面</h1>
+        <p>保留当前检索、planner、tool、confirm 链路，用更接近产品形态的聊天方式交互。</p>
+      </div>
+
+      <section class="config-card">
+        <h2>会话设置</h2>
+        <div class="field">
+          <label for="session">Session ID</label>
+          <input id="session" value="chat-session" />
+        </div>
+        <div class="field">
+          <label for="user">User ID</label>
+          <input id="user" value="u_chat" />
+        </div>
+        <div class="field">
+          <label for="role">Role</label>
+          <input id="role" value="employee" />
+        </div>
+        <div class="field">
+          <label for="department">Department</label>
+          <input id="department" value="campus" />
+        </div>
+      </section>
+
+      <section class="guide-card">
+        <h2>建议问题</h2>
+        <ul>
+          <li>北洋园图书馆今天开到几点？</li>
+          <li>帮我生成宿舍空调报修内容</li>
+          <li>选课系统入口在哪？</li>
+          <li>那卫津路呢？</li>
+        </ul>
+      </section>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2>Campus Agent Chat</h2>
+          <div class="meta">会话化问答、工具预览与确认、引用与 trace 同屏展示</div>
+        </div>
+        <div class="status-pill" id="status">idle</div>
+      </header>
+
+      <section class="conversation">
+        <div class="thread" id="thread">
+          <div class="empty-state" id="empty">
+            这里会显示完整对话、引用证据、工具结果和可折叠 trace。<br />
+            输入问题后，系统会按当前 agent 流程运行。
+          </div>
+        </div>
+      </section>
+
+      <section class="composer">
+        <div class="composer-inner">
+          <textarea id="query" placeholder="输入校园问题、流程问题，或者让助手帮你生成草稿。"></textarea>
+          <div class="actions">
+            <div class="hint">Enter 发送，Shift + Enter 换行</div>
+            <div class="buttons">
+              <button type="button" class="ghost" id="clear">清空对话</button>
+              <button type="button" class="secondary" id="confirm" disabled>确认待执行动作</button>
+              <button type="button" id="send">发送</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const els = {
+      thread: document.getElementById('thread'),
+      empty: document.getElementById('empty'),
+      status: document.getElementById('status'),
+      query: document.getElementById('query'),
+      send: document.getElementById('send'),
+      confirm: document.getElementById('confirm'),
+      clear: document.getElementById('clear'),
+      session: document.getElementById('session'),
+      user: document.getElementById('user'),
+      role: document.getElementById('role'),
+      department: document.getElementById('department'),
+    };
+
+    const storageKeys = {
+      session: 'campus-agent-session',
+      user: 'campus-agent-user',
+      role: 'campus-agent-role',
+      department: 'campus-agent-department',
+    };
+
+    let pendingConfirmationId = null;
+    let busy = false;
+
+    function restorePrefs() {
+      els.session.value = localStorage.getItem(storageKeys.session) || els.session.value;
+      els.user.value = localStorage.getItem(storageKeys.user) || els.user.value;
+      els.role.value = localStorage.getItem(storageKeys.role) || els.role.value;
+      els.department.value = localStorage.getItem(storageKeys.department) || els.department.value;
+    }
+
+    function persistPrefs() {
+      localStorage.setItem(storageKeys.session, els.session.value);
+      localStorage.setItem(storageKeys.user, els.user.value);
+      localStorage.setItem(storageKeys.role, els.role.value);
+      localStorage.setItem(storageKeys.department, els.department.value);
+    }
+
+    function setBusy(nextBusy, statusText) {
+      busy = nextBusy;
+      els.send.disabled = nextBusy;
+      els.confirm.disabled = nextBusy || !pendingConfirmationId;
+      els.status.textContent = statusText;
+    }
+
+    function baseUser() {
+      return {
+        user_id: els.user.value.trim(),
+        role: els.role.value.trim() || 'employee',
+        department: els.department.value.trim() || 'campus',
+        groups: [],
+      };
+    }
+
+    function ensureThreadVisible() {
+      els.thread.scrollTop = els.thread.scrollHeight;
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    function removeEmptyState() {
+      if (els.empty) {
+        els.empty.remove();
+      }
+    }
+
+    function timeLabel() {
+      return new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function createMessage({ role, title, content, meta, trace, evidence, toolResult, confirmationPreview }) {
+      const wrapper = document.createElement('article');
+      wrapper.className = `message ${role}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+
+      const head = document.createElement('div');
+      head.className = 'message-head';
+      head.innerHTML = `<span class="message-role">${title}</span><span>${meta || timeLabel()}</span>`;
+      bubble.appendChild(head);
+
+      const body = document.createElement('div');
+      body.className = 'message-content';
+      body.textContent = content || '';
+      bubble.appendChild(body);
+
+      if (confirmationPreview) {
+        const section = document.createElement('div');
+        section.className = 'section';
+        section.innerHTML = `<h3>待确认动作</h3><div class="tool-item"><div class="tool-meta">${confirmationPreview.replace(/\n/g, '<br />')}</div></div>`;
+        bubble.appendChild(section);
+      }
+
+      if (Array.isArray(evidence) && evidence.length) {
+        const section = document.createElement('div');
+        section.className = 'section';
+        section.innerHTML = '<h3>参考证据</h3>';
+        const list = document.createElement('div');
+        list.className = 'evidence-list';
+        evidence.slice(0, 5).forEach((item) => {
+          const card = document.createElement('div');
+          card.className = 'evidence-item';
+          card.innerHTML = `
+            <div class="evidence-title">${item.title || item.doc_id || 'evidence'}</div>
+            <div class="evidence-meta">
+              ${item.source || ''} · score=${typeof item.score === 'number' ? item.score.toFixed(3) : item.score}
+              ${item.snippet ? `<br />${item.snippet}` : ''}
+            </div>
+          `;
+          list.appendChild(card);
+        });
+        section.appendChild(list);
+        bubble.appendChild(section);
+      }
+
+      if (toolResult && Object.keys(toolResult).length) {
+        const section = document.createElement('div');
+        section.className = 'section';
+        section.innerHTML = '<h3>工具结果</h3>';
+        const item = document.createElement('div');
+        item.className = 'tool-item';
+        item.innerHTML = `<div class="tool-meta">${escapeHtml(JSON.stringify(toolResult, null, 2)).replace(/\n/g, '<br />')}</div>`;
+        section.appendChild(item);
+        bubble.appendChild(section);
+      }
+
+      if (trace && Object.keys(trace).length) {
+        const details = document.createElement('details');
+        details.className = 'trace';
+        details.innerHTML = '<summary>查看 Trace</summary>';
+        const pre = document.createElement('pre');
+        pre.className = 'trace-box';
+        pre.textContent = JSON.stringify(trace, null, 2);
+        details.appendChild(pre);
+        bubble.appendChild(details);
+      }
+
+      wrapper.appendChild(bubble);
+      els.thread.appendChild(wrapper);
+      ensureThreadVisible();
+    }
+
+    function escapeHtml(text) {
+      return text
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function renderAssistant(data) {
+      const statusText = data.awaiting_confirmation
+        ? `awaiting ${data.confirmation_id}`
+        : `${data.action || 'answer'} · done`;
+      pendingConfirmationId = data.confirmation_id || null;
+      els.confirm.disabled = busy || !pendingConfirmationId;
+      els.status.textContent = statusText;
+
+      createMessage({
+        role: data.awaiting_confirmation ? 'system' : 'assistant',
+        title: data.awaiting_confirmation ? '待确认动作' : 'Campus Agent',
+        content: data.answer || '',
+        meta: `${timeLabel()} · ${data.action || 'answer'}`,
+        trace: data.trace || {},
+        evidence: data.evidence || [],
+        toolResult: data.tool_result || {},
+        confirmationPreview: data.confirmation_preview || '',
+      });
+    }
+
+    async function callApi(url, payload) {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) {
+        const text = await resp.text();
+        throw new Error(text || `HTTP ${resp.status}`);
+      }
+      return resp.json();
+    }
+
+    async function sendQuery() {
+      const query = els.query.value.trim();
+      if (!query || busy) return;
+      persistPrefs();
+      removeEmptyState();
+      createMessage({
+        role: 'user',
+        title: '你',
+        content: query,
+        meta: timeLabel(),
+      });
+      els.query.value = '';
+      setBusy(true, 'running');
+      try {
+        const data = await callApi('/api/v1/query', {
+          query,
+          session_id: els.session.value.trim() || 'chat-session',
+          user: baseUser(),
+          metadata: {},
+        });
+        renderAssistant(data);
+      } catch (error) {
+        createMessage({
+          role: 'system',
+          title: '系统',
+          content: `请求失败：${error.message}`,
+          meta: timeLabel(),
+        });
+        els.status.textContent = 'error';
+      } finally {
+        setBusy(false, els.status.textContent);
+      }
+    }
+
+    async function confirmPending() {
+      if (!pendingConfirmationId || busy) return;
+      persistPrefs();
+      setBusy(true, 'confirming');
+      try {
+        const data = await callApi('/api/v1/confirm', {
+          session_id: els.session.value.trim() || 'chat-session',
+          confirmation_id: pendingConfirmationId,
+          user: baseUser(),
+        });
+        renderAssistant(data);
+      } catch (error) {
+        createMessage({
+          role: 'system',
+          title: '系统',
+          content: `确认失败：${error.message}`,
+          meta: timeLabel(),
+        });
+        els.status.textContent = 'error';
+      } finally {
+        setBusy(false, els.status.textContent);
+      }
+    }
+
+    function clearConversation() {
+      els.thread.innerHTML = '';
+      pendingConfirmationId = null;
+      els.confirm.disabled = true;
+      setBusy(false, 'idle');
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.id = 'empty';
+      empty.innerHTML = '这里会显示完整对话、引用证据、工具结果和可折叠 trace。<br />输入问题后，系统会按当前 agent 流程运行。';
+      els.thread.appendChild(empty);
+    }
+
+    els.send.addEventListener('click', sendQuery);
+    els.confirm.addEventListener('click', confirmPending);
+    els.clear.addEventListener('click', clearConversation);
+    els.query.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendQuery();
+      }
+    });
+
+    restorePrefs();
+  </script>
+</body>
+</html>

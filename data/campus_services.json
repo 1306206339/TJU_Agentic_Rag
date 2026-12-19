@@ -1,0 +1,92 @@
+{
+  "service_links": [
+    {
+      "service": "选课系统",
+      "url": "https://classes.tju.edu.cn/",
+      "aliases": ["教务系统", "教育教学信息管理系统", "选课", "classes.tju.edu.cn"],
+      "description": "天津大学教育教学信息管理系统入口",
+      "usage_hint": "建议使用统一身份认证登录"
+    },
+    {
+      "service": "图书馆",
+      "url": "https://lib.tju.edu.cn/",
+      "aliases": ["图书馆官网", "借阅系统", "图书馆入口"],
+      "description": "天津大学图书馆官网",
+      "usage_hint": "可查看开放时间、馆藏和自习服务"
+    },
+    {
+      "service": "迎新网",
+      "url": "https://yx.tju.edu.cn/",
+      "aliases": ["新生报到", "迎新", "报到系统"],
+      "description": "天津大学迎新网入口",
+      "usage_hint": "新生可查看报到流程和相关通知"
+    },
+    {
+      "service": "宿舍报修",
+      "url": "https://hq.tju.edu.cn/",
+      "aliases": ["报修入口", "宿舍维修", "维修报修"],
+      "description": "后勤服务报修入口",
+      "usage_hint": "建议先准备宿舍楼号、房间号和问题描述"
+    }
+  ],
+  "library_hours": {
+    "北洋园": {
+      "title": "北洋园图书馆开放时间",
+      "summary": "工作日 08:00-22:00，周末 09:00-21:00。",
+      "items": [
+        {"label": "总馆", "value": "08:00-22:00"},
+        {"label": "周末", "value": "09:00-21:00"}
+      ],
+      "source_url": "https://lib.tju.edu.cn/"
+    },
+    "卫津路": {
+      "title": "卫津路图书馆开放时间",
+      "summary": "工作日 08:00-21:30，周末 09:00-20:30。",
+      "items": [
+        {"label": "总馆", "value": "08:00-21:30"},
+        {"label": "周末", "value": "09:00-20:30"}
+      ],
+      "source_url": "https://lib.tju.edu.cn/"
+    }
+  },
+  "contacts": [
+    {
+      "department": "图书馆",
+      "phone": "022-27406402",
+      "email": "libhelp@tju.edu.cn",
+      "location": "北洋园图书馆服务台"
+    },
+    {
+      "department": "后勤报修",
+      "phone": "022-85356611",
+      "email": "repair@tju.edu.cn",
+      "location": "后勤服务中心"
+    },
+    {
+      "department": "教务处",
+      "phone": "022-27405486",
+      "email": "jwc@tju.edu.cn",
+      "location": "行政楼"
+    }
+  ],
+  "free_classrooms": {
+    "北洋园": {
+      "title": "北洋园空闲教室参考",
+      "summary": "晚间常见可自习教室集中在 24、25、26 楼，具体以当天调课与门禁安排为准。",
+      "items": [
+        {"label": "24楼 B 区", "value": "18:30-22:00"},
+        {"label": "25楼 A 区", "value": "18:30-22:00"}
+      ],
+      "source_url": "https://lib.tju.edu.cn/"
+    },
+    "卫津路": {
+      "title": "卫津路空闲教室参考",
+      "summary": "晚间可自习区域集中在主楼与公共教学楼，具体以现场安排为准。",
+      "items": [
+        {"label": "主楼 3 层", "value": "18:30-21:30"},
+        {"label": "公共教学楼", "value": "18:30-21:30"}
+      ],
+      "source_url": "https://lib.tju.edu.cn/"
+    }
+  }
+}

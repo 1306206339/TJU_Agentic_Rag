@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campus Agent Debug Console</title>
+  <style>
+    :root { --bg:#f3efe4; --card:#fffdf8; --ink:#17202a; --muted:#5f6c7b; --accent:#1f6f5f; --line:#d8cfbf; }
+    body { margin:0; font-family:"Source Han Serif SC","Noto Serif SC",serif; background:linear-gradient(180deg,#f0eadc 0%,#f8f5ed 100%); color:var(--ink); }
+    main { max-width:1100px; margin:0 auto; padding:28px 20px 48px; }
+    h1 { margin:0 0 18px; font-size:34px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 10px 30px rgba(23,32,42,.06); }
+    label { display:block; font-size:14px; color:var(--muted); margin-bottom:6px; }
+    input, textarea, button, pre { font: inherit; }
+    input, textarea { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; }
+    textarea { min-height:110px; resize:vertical; }
+    button { border:0; background:var(--accent); color:#fff; border-radius:999px; padding:10px 16px; cursor:pointer; }
+    button.secondary { background:#8a6a3d; }
+    .row { display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+    pre { white-space:pre-wrap; word-break:break-word; background:#fbfaf6; border:1px solid var(--line); padding:12px; border-radius:12px; min-height:140px; }
+    .full { grid-column:1 / -1; }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; background:#e6f1ed; color:var(--accent); font-size:12px; }
+    @media (max-width: 900px) { .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Campus Agent Debug Console</h1>
+  <div class="grid">
+    <section class="card">
+      <label>Query</label>
+      <textarea id="query">帮我生成宿舍空调报修内容</textarea>
+      <div class="row">
+        <div style="flex:1">
+          <label>Session ID</label>
+          <input id="session" value="debug-session" />
+        </div>
+        <div style="flex:1">
+          <label>User ID</label>
+          <input id="user" value="u_debug" />
+        </div>
+      </div>
+      <div class="row">
+        <div style="flex:1">
+          <label>Role</label>
+          <input id="role" value="employee" />
+        </div>
+        <div style="flex:1">
+          <label>Department</label>
+          <input id="department" value="campus" />
+        </div>
+      </div>
+      <div class="row">
+        <button id="send">Run Query</button>
+        <button id="confirm" class="secondary">Confirm Pending Tool</button>
+        <span id="status" class="badge">idle</span>
+      </div>
+    </section>
+    <section class="card">
+      <label>Answer</label>
+      <pre id="answer"></pre>
+      <label>Tool Result</label>
+      <pre id="tool"></pre>
+    </section>
+    <section class="card full">
+      <label>Trace</label>
+      <pre id="trace"></pre>
+    </section>
+  </div>
+</main>
+<script>
+let pendingConfirmationId = null;
+function basePayload() {
+  return {
+    user_id: document.getElementById('user').value,
+    role: document.getElementById('role').value,
+    department: document.getElementById('department').value,
+    groups: []
+  };
+}
+async function runQuery() {
+  document.getElementById('status').textContent = 'running';
+  const resp = await fetch('/api/v1/query', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      query: document.getElementById('query').value,
+      session_id: document.getElementById('session').value,
+      user: basePayload(),
+      metadata: {}
+    })
+  });
+  render(await resp.json());
+}
+async function confirmTool() {
+  if (!pendingConfirmationId) {
+    document.getElementById('status').textContent = 'no pending confirmation';
+    return;
+  }
+  document.getElementById('status').textContent = 'confirming';
+  const resp = await fetch('/api/v1/confirm', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      session_id: document.getElementById('session').value,
+      confirmation_id: pendingConfirmationId,
+      user: basePayload()
+    })
+  });
+  render(await resp.json());
+}
+function render(data) {
+  pendingConfirmationId = data.confirmation_id || null;
+  document.getElementById('answer').textContent = data.answer || '';
+  document.getElementById('tool').textContent = JSON.stringify(data.tool_result || {}, null, 2);
+  document.getElementById('trace').textContent = JSON.stringify(data.trace || {}, null, 2);
+  document.getElementById('status').textContent = data.awaiting_confirmation ? `awaiting ${data.confirmation_id}` : 'done';
+}
+document.getElementById('send').addEventListener('click', runQuery);
+document.getElementById('confirm').addEventListener('click', confirmTool);
+</script>
+</body>
+</html>

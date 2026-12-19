@@ -1,0 +1,160 @@
+{
+  "contacts": [
+    {
+      "department": "党建办公室",
+      "phone": "27403314",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "综合办公室",
+      "phone": "27403627",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "财务科",
+      "phone": "27403911",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "人力资源管理科",
+      "phone": "27408760",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "质量与安全管理科",
+      "phone": "27406532",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "计划与预算管理科",
+      "phone": "27401176",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "规划与设计管理科",
+      "phone": "27401722",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "合同与造价管理科",
+      "phone": "28755723",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "膳食服务管理一科(卫津路校区)",
+      "phone": "27404942",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "膳食服务管理二科(北洋园校区)",
+      "phone": "85356625",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "膳食服务管理三科(卫津路校区)",
+      "phone": "27403712",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "物业服务管理一科(卫津路校区)",
+      "phone": "27406800",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "物业服务管理二科(卫津路校区)",
+      "phone": "87370226",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "物业服务管理三科(北洋园校区)",
+      "phone": "85356511",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "能源服务管理一科(卫津路校区)",
+      "phone": "27406708",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "能源服务管理二科(北洋园校区)",
+      "phone": "85356683",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "基建工程管理一科(北洋园校区)",
+      "phone": "87402190",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "基建工程管理二科(卫津路校区)",
+      "phone": "27406030",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "环境与设施运维管理一科(卫津路校区)",
+      "phone": "27403202",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "环境与设施运维管理二科(卫津路校区)",
+      "phone": "27403901",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "环境与设施运维管理三科(北洋园校区)",
+      "phone": "85359989",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "校园商业监管科",
+      "phone": "85356690",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "基础教育服务管理科",
+      "phone": "27404434",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    },
+    {
+      "department": "医疗保障服务管理科",
+      "phone": "87581080",
+      "source_url": "https://www.tju.edu.cn/info/1216/10009.htm"
+    }
+  ],
+  "library_hours": {
+    "北洋园": {
+      "title": "北洋园图书馆服务联系方式",
+      "summary": "图书馆开放时间请以官方公告为准，可通过公开联系方式咨询。",
+      "items": [
+        {
+          "label": "咨询电话",
+          "value": "022-85356192"
+        },
+        {
+          "label": "咨询邮箱",
+          "value": "infoinst@tju.edu.cn"
+        }
+      ],
+      "source_url": "https://c.lib.tju.edu.cn/welcome.html"
+    },
+    "卫津路": {
+      "title": "卫津路图书馆服务联系方式",
+      "summary": "图书馆开放时间请以官方公告为准，可通过公开联系方式咨询。",
+      "items": [
+        {
+          "label": "咨询电话",
+          "value": "022-27406244"
+        },
+        {
+          "label": "咨询邮箱",
+          "value": "chaxin@tju.edu.cn"
+        }
+      ],
+      "source_url": "https://c.lib.tju.edu.cn/welcome.html"
+    }
+  },
+  "sources": {
+    "contacts": "https://www.tju.edu.cn/info/1216/10009.htm",
+    "library": "https://c.lib.tju.edu.cn/welcome.html"
+  }
+}
