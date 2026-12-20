@@ -2,6 +2,32 @@
 服务于天津大学的校园知识检索
 
 
+## 记忆书架与知识商城
+
+在项目根目录安装依赖并启动原有 FastAPI 应用。首次启动会在配置的数据库中新建四张 `market_` 表。商城沿用现有的 SQLite 或 PostgreSQL，无需另起文件服务器、Redis 或向量数据库。
+
+```bash
+python -m pip install -e '.[dev]'
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+打开 [记忆书架](http://127.0.0.1:8000/api/v1/market)，也可以从校园对话页进入。商城使用独立登录，注册赠送 100 演示积分，不涉及现金交易。建议用两个浏览器窗口分别模拟作者和买家。
+
+1. 作者注册后点「制作记忆包」，上传 [演示笔记](examples/记忆包演示.md)，填写名称、简介和 10 积分的价格。生成草稿，核对原文后确认上架。
+2. 买家在另一浏览器注册，搜索商品并确认支付。一次交易对应一份长期授权。打开「交易记录」可核对双方余额分别为 110 和 90 积分。若下载失败，进入「我的书架」重试，无需重复付款。
+3. 买家进入「记忆问答」，问“星桥读书会的暗号是什么？”并展开来源，核对引文中的“雨后的银杏”。可同时启用多份记忆包。停用后不再检索，移出本机只删除本地副本。
+4. 作者在「我的发布」更新内容后，版本递增并自动下架，需要重新确认上架。下架仅停止新购买，原买家可直接下载最新版。只有未售出且已下架的包可以永久删除。
+
+### 存储与模型边界
+
+- 支持 UTF-8 TXT、Markdown、可提取文字的 PDF（最多 80 页）和 DOCX，限 5 MB、4 万字符。扫描件请先做 OCR。服务器临时解析文件，在商品记录中保存一份当前版本的结构化文本，可能包含全部原文。目录只公开简介、价格和作者等信息。
+- 买家浏览器用 IndexedDB 按账号保存记忆包和启用状态。共享电脑请使用不同浏览器配置文件，退出登录不会清空本机副本。已下载的明文可以复制，平台无法远程撤回。
+- 默认按原文分段去重，用中文相邻双字和英文关键词在本机匹配最多五条记忆。问答仅提交匹配编号和版本，后端复核授权后返回原文。问答仍需连接后端。记忆问答与原校园问答分开，避免将商品内容写入校园对话历史和审计表。
+- 配置 `OPENAI_API_KEY`、`OPENAI_BASE_URL`、`OPENAI_MODEL` 后可分别勾选 AI 提炼和 AI 回答。前者把分段文本发给配置的模型并校验摘录是否出自原文，后者发送问题和所选片段。只上传有权分享的资料。此功能属于外部长期记忆，不修改模型权重。
+- 本模块用于课程演示。公开运行前需限制注册、请求频率、上传体积及模型费用，隔离文件解析进程并使用 HTTPS。执行 `python -m pytest -q tests/test_market.py` 可单独验证商城接口。
+
+## Campus RAG
+
 A production-minded starter project for an **enterprise Agentic RAG** system following this backbone:
 
 **Data governance & eval → Task recognition & clarification → Query enhancement & stepwise retrieval → Evidence governance & reranking → Stateful Hybrid Planner → Permission control & guarded tool execution → Result verification & audit loop**

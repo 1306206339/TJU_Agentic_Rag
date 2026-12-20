@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>记忆书架 · 天津大学校园助手</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #153e39;
+        --teal: #09695c;
+        --muted: #5b726f;
+        --line: #d8e3de;
+        --paper: #f6f8f4;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.65 system-ui,
+          "PingFang SC",
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      a {
+        color: var(--teal);
+        text-decoration: none;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(30px, 4vw, 46px);
+        line-height: 1.25;
+        letter-spacing: -1px;
+      }
+      h2 {
+        font-size: 23px;
+      }
+      h3 {
+        font-size: 18px;
+      }
+      p,
+      small {
+        color: var(--muted);
+      }
+      small {
+        font-size: 13px;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 17px;
+        cursor: pointer;
+        background: var(--teal);
+        color: white;
+        font-weight: 600;
+      }
+      button:hover {
+        filter: brightness(0.93);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      button.soft {
+        background: #e7f1ec;
+        color: var(--teal);
+      }
+      button.flat {
+        background: none;
+        color: var(--muted);
+        padding: 8px;
+      }
+      input:not([type="checkbox"]),
+      textarea {
+        border: 1px solid #cddbd5;
+        border-radius: 10px;
+        width: 100%;
+        padding: 11px 14px;
+        background: white;
+        min-width: 0;
+      }
+      input:focus,
+      textarea:focus {
+        outline: 2px solid #55ad99;
+      }
+      input[type="checkbox"] {
+        accent-color: var(--teal);
+      }
+      input[type="file"] {
+        font-size: 14px;
+      }
+      textarea {
+        resize: vertical;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+      }
+      label input,
+      label textarea {
+        margin-top: 5px;
+        font-weight: 400;
+      }
+      header {
+        background: white;
+        border-bottom: 1px solid var(--line);
+      }
+      .wrap {
+        width: min(1120px, 92%);
+        margin: auto;
+      }
+      .row,
+      .spread,
+      nav {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .spread {
+        justify-content: space-between;
+      }
+      header .wrap {
+        min-height: 76px;
+        padding: 12px 0;
+      }
+      .brand {
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: 1px;
+      }
+      .symbol {
+        display: inline-grid;
+        place-items: center;
+        background: var(--ink);
+        color: #f8d581;
+        border-radius: 12px;
+        width: 40px;
+        height: 40px;
+      }
+      main {
+        padding: 30px 0 80px;
+      }
+      .hero {
+        border-radius: 22px;
+        padding: 34px 40px;
+        background: #123f39;
+        position: relative;
+        color: white;
+        overflow: hidden;
+        isolation: isolate;
+      }
+      .hero p {
+        color: #d4e9e1;
+        max-width: 550px;
+        margin: 14px 0 22px;
+      }
+      .hero .art {
+        position: absolute;
+        right: 2%;
+        top: 2%;
+        width: 36%;
+        height: 96%;
+        z-index: -1;
+      }
+      .eyebrow {
+        color: #f6d388;
+        font-size: 12px;
+        letter-spacing: 3px;
+        font-weight: 700;
+        margin-bottom: 12px;
+      }
+      .gold {
+        background: #f6d388;
+        color: #233f37;
+      }
+      nav {
+        border-bottom: 1px solid var(--line);
+        margin: 18px 0 25px;
+        gap: 24px;
+      }
+      nav button {
+        padding: 14px 2px;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+        background: transparent;
+        color: var(--muted);
+      }
+      nav .active {
+        color: var(--teal);
+        border-color: var(--teal);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+        gap: 18px;
+        margin-top: 20px;
+      }
+      .panel,
+      article {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        padding: 22px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      article,
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+      article p {
+        flex: 1;
+        white-space: pre-line;
+      }
+      article h3 {
+        margin-top: 5px;
+      }
+      article footer {
+        border-top: 1px solid #e8eeeb;
+        padding-top: 16px;
+      }
+      .pill {
+        font-size: 13px;
+        font-weight: 600;
+        background: #e6f1ea;
+        color: #216453;
+        padding: 4px 10px;
+        border-radius: 20px;
+      }
+      .credits {
+        background: #fcf0cf;
+        color: #7a5110;
+      }
+      .empty {
+        text-align: center;
+        padding: 53px 20px;
+        margin-top: 20px;
+        border: 1px dashed #b9cfc4;
+        background: #ffffff87;
+        border-radius: 18px;
+      }
+      .empty p {
+        margin: 8px 0 20px;
+      }
+      #search {
+        width: min(100%, 320px);
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr;
+        gap: 25px;
+      }
+      #output {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      blockquote {
+        margin: 8px 0;
+        padding: 10px 16px;
+        border-left: 3px solid #89bbae;
+        background: #f3f8f5;
+      }
+      dialog {
+        color: inherit;
+        border: 0;
+        border-radius: 20px;
+        width: min(490px, 94%);
+        max-height: 88vh;
+        padding: 26px;
+      }
+      dialog::backdrop {
+        background: #092b28a6;
+      }
+      #notice {
+        position: fixed;
+        bottom: 32px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: 92%;
+        background: #1c4941;
+        color: white;
+        border-radius: 12px;
+        padding: 12px 20px;
+        box-shadow: 0 8px 28px #16392b22;
+        z-index: 4;
+      }
+      #notice:empty,
+      .error:empty,
+      [hidden] {
+        display: none !important;
+      }
+      .error {
+        color: #b13c28;
+      }
+      @media (max-width: 780px) {
+        .two {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding: 26px;
+        }
+        .hero .art {
+          display: none;
+        }
+        nav {
+          gap: 15px;
+          font-size: 14px;
+        }
+        header .wrap {
+          gap: 8px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        .brand small {
+          display: none;
+        }
+        main {
+          padding-top: 18px;
+        }
+        .panel,
+        article {
+          padding: 17px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap spread">
+        <div class="brand row">
+          <span class="symbol"
+            ><svg
+              width="26"
+              height="26"
+              viewBox="0 0 26 26"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path d="M3 4v18M9 4v18M15 6l7 15M1 16h10" /></svg></span
+          >记忆书架 <small>天津大学 · 校园助手</small>
+        </div>
+        <div class="row">
+          <a href="./chat">校园对话 ↗</a>
+          <div id="account" class="row"></div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <svg class="art" viewBox="0 0 380 240" fill="none" aria-hidden="true">
+          <circle cx="207" cy="120" r="112" fill="#22554a" />
+          <g stroke="#8ac3aa" opacity=".5">
+            <ellipse cx="203" cy="123" rx="182" ry="63" transform="rotate(-23 203 123)" />
+            <ellipse cx="203" cy="123" rx="175" ry="75" transform="rotate(16 203 123)" />
+          </g>
+          <g stroke="#0b352f" stroke-width="3" stroke-linejoin="round">
+            <path d="M90 160l121-40 99 31v25l-122 43-98-34z" fill="#60b69c" />
+            <path d="M188 219v-25l122-43v25z" fill="#fff6db" />
+            <path d="M90 160l98 34 122-43-99-31z" fill="#86ceb4" />
+            <path d="M111 123l104-39 99 32v24l-109 39-94-32z" fill="#e18357" />
+            <path d="M205 179v-27l109-36v24z" fill="#fff2d0" />
+            <path d="M111 123l94 29 109-36-99-32z" fill="#f0a378" />
+            <path d="M80 85l119-42 99 32v29l-117 42-101-34z" fill="#eeb553" />
+            <path d="M181 146v-28l117-43v29z" fill="#fff6d9" />
+            <path d="M80 85l101 33 117-43-99-32z" fill="#f8d581" />
+            <path d="M111 74l99 33M98 91v25m11-21v24m-6 47v23" stroke-width="4" />
+            <path d="M221 114l17-6v34l-8-4-9 10z" fill="#c85439" />
+          </g>
+          <path
+            fill="#f8d581"
+            d="M304 18q1 22 22 23-21 1-22 23-1-22-22-23 21-1 22-23M60 112q1 15 15 16-14 1-15 16-1-15-15-16 14-1 15-16"
+          />
+          <circle cx="119" cy="34" r="5" fill="#95d6ba" />
+        </svg>
+        <div class="eyebrow">TJU &nbsp; / &nbsp; MEMORY LIBRARY</div>
+        <h1>把课程笔记变成可问答的记忆</h1>
+        <p>分享你整理的知识，或把同学的记忆包加入本机书架。<br />自由组合课程资料，提问时查看原文依据。</p>
+        <button class="gold" id="upload">＋ 制作记忆包</button>
+      </section>
+      <nav id="tabs"></nav>
+      <section id="view"></section>
+    </main>
+    <dialog id="modal">
+      <div class="spread">
+        <h2 id="dialogTitle"></h2>
+        <button class="flat" id="close" aria-label="关闭">✕</button>
+      </div>
+      <p class="error" id="error" role="alert"></p>
+      <div id="body" style="margin-top: 16px"></div>
+    </dialog>
+    <div id="notice" role="status"></div>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const base = location.pathname.replace(/\/$/, "");
+      const tabs = ["记忆商城", "我的书架", "记忆问答", "我的发布", "交易记录"];
+      let token = sessionStorage.getItem("marketToken"),
+        state,
+        local = new Map(),
+        tab = 0,
+        timer;
+      function message(s) {
+        clearTimeout(timer);
+        $("notice").textContent = s;
+        timer = setTimeout(() => ($("notice").textContent = ""), 4500);
+      }
+      function report(e) {
+        if ($("modal").open) $("error").textContent = e.message;
+        else message(e.message);
+      }
+      function node(tag, text, cls = "") {
+        const n = document.createElement(tag);
+        n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+      }
+      function box(cls, ...children) {
+        const n = node("div", null, cls);
+        n.append(...children);
+        return n;
+      }
+      function button(text, fn, cls = "") {
+        const b = node("button", text, cls);
+        b.type = "button";
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            await fn();
+          } catch (e) {
+            report(e);
+          } finally {
+            b.disabled = false;
+          }
+        };
+        return b;
+      }
+      function dialog(title, body) {
+        $("dialogTitle").textContent = title;
+        $("body").replaceChildren(body);
+        $("error").textContent = "";
+        if (!$("modal").open) $("modal").showModal();
+      }
+      $("close").onclick = () => $("modal").close();
+      async function api(path, data, method) {
+        const headers = {};
+        if (token) headers.Authorization = "Bearer " + token;
+        const file = data instanceof FormData;
+        if (data && !file) headers["Content-Type"] = "application/json";
+        const r = await fetch(base + path, {
+          method: method || (data ? "POST" : "GET"),
+          headers,
+          body: file ? data : JSON.stringify(data),
+          cache: "no-store",
+        });
+        const res = await r.json();
+        if (!r.ok) {
+          if (r.status === 401 && token) {
+            sessionStorage.removeItem("marketToken");
+            location.reload();
+          }
+          throw Error(typeof res.detail === "string" ? res.detail : "请检查填写内容和文件格式");
+        }
+        return res;
+      }
+      const dbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open("TJU-Memory-Market", 1);
+        req.onupgradeneeded = () => {
+          const s = req.result.createObjectStore("packs", { keyPath: ["owner", "id"] });
+          s.createIndex("owner", "owner");
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(Error("请允许浏览器使用本地存储"));
+      });
+      async function storage(action, value) {
+        const db = await dbPromise,
+          owner = state.me.id;
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction("packs", action === "load" ? "readonly" : "readwrite");
+          const store = tx.objectStore("packs");
+          const request =
+            action === "load"
+              ? store.index("owner").getAll(owner)
+              : action === "delete"
+                ? store.delete([owner, value])
+                : store.put({ ...value, owner });
+          tx.oncomplete = () => resolve(request.result);
+          tx.onabort = () => reject(Error("本地存储不可用，请检查剩余空间"));
+        });
+      }
+      function auth(create = false) {
+        const form = node("form", null, "stack");
+        form.innerHTML =
+          '<label>用户名<input name="name" required minlength="2" maxlength="32" autocomplete="username" placeholder="2–32 个字，可含数字、下划线和短横线"></label><label>密码<input type="password" name="password" minlength="8" required placeholder="至少 8 位"></label><button type="submit"></button>';
+        const submit = form.querySelector("button");
+        submit.textContent = create ? "创建账号，领取 100 积分" : "登录";
+        form.append(
+          button(create ? "已有账号，去登录" : "注册新账号", () => auth(!create), "soft"),
+          node("small", "仅用于课程演示，积分没有现金价值。请不要使用真实账号的密码。"),
+        );
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          submit.disabled = true;
+          try {
+            const res = await api(create ? "/register" : "/login", Object.fromEntries(new FormData(form)));
+            token = res.token;
+            sessionStorage.setItem("marketToken", token);
+            $("modal").close();
+            await refresh();
+          } catch (e) {
+            report(e);
+          } finally {
+            submit.disabled = false;
+          }
+        };
+        dialog(create ? "注册商城账号" : "登录记忆书架", form);
+      }
+      async function refresh(next = tab) {
+        if (!token) {
+          $("account").replaceChildren(
+            button("登录", () => auth()),
+            button("注册", () => auth(true), "soft"),
+          );
+          $("view").replaceChildren(
+            box(
+              "empty",
+              node("h2", "开始使用记忆书架"),
+              node("p", "注册可领取 100 演示积分，体验制作、购买和问答。"),
+              button("注册新账号", () => auth(true)),
+            ),
+          );
+          return;
+        }
+        state = await api("/catalog");
+        local = new Map((await storage("load")).map((p) => [p.id, p]));
+        $("account").replaceChildren(
+          node("b", state.me.name),
+          node("span", state.me.credits + " 积分", "pill credits"),
+          button(
+            "退出",
+            async () => {
+              await api("/logout", {});
+              sessionStorage.removeItem("marketToken");
+              location.reload();
+            },
+            "flat",
+          ),
+        );
+        render(next);
+      }
+      function makePack(p) {
+        if (!state) return auth();
+        const form = node("form", null, "stack");
+        if (!p)
+          form.innerHTML =
+            '<label>商品名称<input name="title" maxlength="80" required placeholder="如 计算机网络期末复习"></label><label>公开简介<textarea name="description" maxlength="400" required rows="2" placeholder="介绍知识范围和适用课程"></textarea></label><label>价格（积分）<input name="price" required type="number" min="0" max="10000" value="10"></label>';
+        else form.append(node("p", "新版本将替换现有内容并自动下架。已购买用户仍可下载新版本。"));
+        const upload = node("label", "上传资料");
+        const input = node("input");
+        input.type = "file";
+        input.accept = ".txt,.md,.pdf,.docx";
+        input.name = "file";
+        input.required = true;
+        upload.append(input);
+        const ai = node("label");
+        ai.innerHTML = '<input type="checkbox" name="ai" value="true"> AI 提炼主题与关键原文';
+        ai.hidden = !state.ai_available;
+        const submit = node("button", p ? "替换记忆包" : "生成草稿");
+        form.append(
+          upload,
+          node("small", "UTF-8 TXT、MD、文字 PDF、DOCX，最多 5 MB / 4 万字符。请只上传有权分享的内容。"),
+          ai,
+          node(
+            "small",
+            "服务器解析文件并保存提取的文本。默认按原文分段去重，勾选 AI 后会将文档内容发送给配置的模型服务。",
+          ),
+          submit,
+        );
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          $("error").textContent = "";
+          const data = new FormData(form);
+          if (p) data.set("version", p.version);
+          submit.disabled = true;
+          submit.textContent = "正在提取记忆…";
+          try {
+            const r = await api(p ? "/packs/" + p.id : "/packs", data, p ? "PUT" : "POST");
+            await refresh(3);
+            await preview(state.packs.find((item) => item.id === (p ? p.id : r.id)));
+          } catch (e) {
+            report(e);
+          } finally {
+            submit.disabled = false;
+            submit.textContent = p ? "替换记忆包" : "生成草稿";
+          }
+        };
+        dialog(p ? "更新记忆包" : "制作记忆包", form);
+      }
+      $("upload").onclick = () => makePack();
+      async function listing(p) {
+        await api("/packs/" + p.id + "/listing", { listed: !p.listed, version: p.version }, "PUT");
+        $("modal").close();
+        await refresh(3);
+        message(p.listed ? "已下架，原买家仍可使用" : "已上架");
+      }
+      async function preview(p) {
+        const data = await api("/packs/" + p.id);
+        const body = box("stack", node("p", p.description));
+        if (p.mine) body.append(button(p.listed ? "下架" : "确认上架", () => listing(p)));
+        for (const f of data.facts)
+          body.append(
+            box("panel", node("small", "第 " + f.section + " 段 · " + f.topic), node("div", f.text)),
+          );
+        dialog(p.title, body);
+      }
+      async function download(p) {
+        const pack = await api("/packs/" + p.id);
+        await storage("put", { ...pack, enabled: true });
+        await refresh(1);
+        message("已下载并启用");
+      }
+      function purchase(p) {
+        dialog(
+          "确认购买",
+          box(
+            "stack",
+            node("h3", p.title),
+            node("p", p.description),
+            node("p", "将支付 " + p.price + " 积分给 " + p.author + "。购买后可反复下载，包含后续版本。"),
+            button("确认支付 " + p.price + " 积分", async () => {
+              await api("/packs/" + p.id + "/buy", { price: p.price, version: p.version });
+              $("modal").close();
+              await refresh(1);
+              await download(p);
+            }),
+          ),
+        );
+      }
+      function discard(p) {
+        dialog(
+          "删除记忆包",
+          box(
+            "stack",
+            node("p", "永久删除「" + p.title + "」及此浏览器上的副本？此操作无法撤销。"),
+            button("永久删除", async () => {
+              await api("/packs/" + p.id + "?version=" + p.version, undefined, "DELETE");
+              await storage("delete", p.id);
+              $("modal").close();
+              await refresh(3);
+              message("记忆包已删除");
+            }),
+          ),
+        );
+      }
+      function card(p) {
+        const saved = local.get(p.id),
+          current = saved?.version === p.version;
+        const n = node("article"),
+          actions = box("row"),
+          footer = node("footer", null, "spread");
+        let status = p.mine ? (p.listed ? "已上架" : "未上架") : p.owned ? "已购买" : "v" + p.version;
+        if (tab === 1)
+          status = !saved ? "待下载" : !current ? "有新版本" : saved.enabled ? "已启用" : "已停用";
+        n.append(
+          box(
+            "spread",
+            node("span", status, "pill"),
+            node("small", p.count + " 条记忆 · " + (p.method === "ai" ? "AI 提炼" : "原文摘录")),
+          ),
+          node("h3", p.title),
+          node("p", p.description),
+          node("small", p.author + " · v" + p.version),
+        );
+        if (tab === 3) {
+          actions.append(
+            button("查看", () => preview(p), "soft"),
+            button("更新", () => makePack(p), "soft"),
+            button(p.listed ? "下架" : "上架", () => (p.listed ? listing(p) : preview(p))),
+          );
+          if (!p.listed && !state.orders.some((o) => o.sale && o.pack_id === p.id))
+            actions.append(button("删除", () => discard(p), "flat"));
+        } else if (tab === 1) {
+          if (current)
+            actions.append(
+              button(saved.enabled ? "停用" : "启用", async () => {
+                await storage("put", { ...saved, enabled: !saved.enabled });
+                await refresh();
+              }),
+              button("查看", () => preview(p), "soft"),
+            );
+          else actions.append(button(saved ? "下载更新" : "下载并启用", () => download(p)));
+          if (saved)
+            actions.append(
+              button(
+                "移出本机",
+                async () => {
+                  await storage("delete", p.id);
+                  await refresh();
+                  message("已移除本地副本，保留下载权");
+                },
+                "flat",
+              ),
+            );
+        } else
+          actions.append(
+            p.owned || p.mine ? button("到书架", () => render(1), "soft") : button("购买", () => purchase(p)),
+          );
+        if (tab !== 1) footer.append(node("b", p.price + " 积分"));
+        footer.append(actions);
+        n.append(footer);
+        return n;
+      }
+      function rank(packs, query) {
+        const normalized = query
+          .toLowerCase()
+          .replace(/是什么|为什么|怎么|请问|多少|哪些|如何|什么|哪里|几点|[的了呢吗]/g, " ");
+        const tokens = new Set(normalized.match(/[a-z0-9_]+/g) || []);
+        for (const word of normalized.match(/[\u3400-\u9fff]+/g) || []) {
+          if (word.length === 1) tokens.add(word);
+          for (let i = 1; i < word.length; i++) tokens.add(word.slice(i - 1, i + 1));
+        }
+        const result = [];
+        for (const p of packs)
+          p.facts.forEach((f, index) => {
+            const content = (f.topic + " " + f.text).toLowerCase();
+            const score = [...tokens].filter((t) => content.includes(t)).length;
+            if (score) result.push({ score, hit: { pack_id: p.id, version: p.version, index } });
+          });
+        return result
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 5)
+          .map((r) => r.hit);
+      }
+      function askView(owned) {
+        const enabled = owned
+          .filter((p) => local.get(p.id)?.version === p.version)
+          .map((p) => local.get(p.id))
+          .filter((p) => p.enabled);
+        const left = box("stack panel", node("h3", "已启用 · " + enabled.length));
+        for (const p of enabled) left.append(node("div", p.title + " · v" + p.version, "pill"));
+        left.append(
+          node("p", "从本机启用的记忆中匹配最多 5 条原文。此处的问答不写入校园助手聊天记录。"),
+          button("管理书架", () => render(1), "soft"),
+        );
+        const form = node("form", null, "panel stack");
+        form.innerHTML =
+          '<h2>向记忆提问</h2><textarea required name="query" rows="3" maxlength="1000" placeholder="输入问题，尽量带上资料里的关键词"></textarea><label><input type="checkbox" name="ai"> 用 AI 组织答案</label><small>默认仅提交匹配编号，问题留在本机。启用 AI 后将把问题和相关记忆发送给模型服务。</small><button>提问</button><div id="output"></div>';
+        const submit = form.querySelector("button");
+        if (!state.ai_available) {
+          form.querySelector("label").hidden = true;
+          form.querySelector("small").textContent = "未配置模型，直接展示匹配原文。";
+        }
+        if (!enabled.length) {
+          submit.disabled = true;
+          submit.textContent = "请先下载并启用记忆包";
+        }
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const query = form.elements.query.value.trim();
+          if (!query) return;
+          const out = form.querySelector("#output");
+          out.textContent = "正在匹配记忆…";
+          submit.disabled = true;
+          try {
+            const active = await storage("load");
+            const hits = rank(
+              active.filter(
+                (p) => p.enabled && enabled.some((e) => e.id === p.id && e.version === p.version),
+              ),
+              query,
+            );
+            const ai = form.elements.ai.checked;
+            const result = await api("/ask", { query: ai ? query : undefined, hits, ai });
+            out.textContent = result.answer;
+            for (const item of result.evidence) {
+              const details = node("details");
+              details.append(
+                node("summary", "[" + item.doc_id + "] " + item.title + " · " + item.source),
+                node("blockquote", item.snippet),
+              );
+              out.append(details);
+            }
+          } catch (e) {
+            out.textContent = e.message;
+          } finally {
+            submit.disabled = false;
+          }
+        };
+        return box("two", left, form);
+      }
+      function render(next) {
+        tab = next;
+        $("tabs").replaceChildren(
+          ...tabs.map((t, i) => button(t, () => refresh(i), i === tab ? "active" : "")),
+        );
+        const view = $("view");
+        view.replaceChildren();
+        const owned = state.packs.filter((p) => p.mine || p.owned);
+        if (tab === 2) {
+          view.append(askView(owned));
+          return;
+        }
+        const heading = box("spread", node("h2", tabs[tab]));
+        view.append(heading);
+        if (tab === 4) {
+          const list = box("stack");
+          list.style.marginTop = "18px";
+          if (!state.orders.length) list.append(node("p", "暂时没有交易记录。"));
+          for (const o of state.orders)
+            list.append(
+              box(
+                "panel spread",
+                box(
+                  "",
+                  node("b", o.title),
+                  node("p", o.buyer + " → " + o.seller + " · " + o.created.slice(0, 16).replace("T", " ")),
+                  node("small", "订单 " + o.id),
+                ),
+                node("b", (o.sale ? "+" : "−") + o.amount + " 积分", "pill"),
+              ),
+            );
+          view.append(list);
+          return;
+        }
+        const packs =
+          tab === 0 ? state.packs.filter((p) => p.listed) : tab === 1 ? owned : owned.filter((p) => p.mine);
+        const search = node("input");
+        search.id = "search";
+        search.placeholder = "搜索名称、简介或作者";
+        search.type = "search";
+        if (tab === 0) heading.append(search);
+        if (tab === 1) {
+          heading.append(button("去提问 →", () => render(2)));
+          view.append(
+            node("p", "已购和自制记忆可重复下载。本机副本保留在当前浏览器，使用公共电脑时请移出本机。"),
+          );
+        }
+        const grid = box("grid"),
+          empty = box("empty");
+        view.append(grid, empty);
+        function filter() {
+          const q = search.value.trim().toLowerCase();
+          const results = packs.filter((p) =>
+            [p.title, p.description, p.author].join(" ").toLowerCase().includes(q),
+          );
+          grid.replaceChildren(...results.map(card));
+          empty.hidden = !!results.length;
+          if (!results.length)
+            empty.replaceChildren(
+              node(
+                "h3",
+                q
+                  ? "没有匹配的记忆包"
+                  : ["还没有上架的记忆包", "书架上还没有记忆包", "", "还没有发布记录"][tab],
+              ),
+              node("p", q ? "尝试更换关键词。" : "从一份课堂笔记开始，制作你的第一个记忆包。"),
+              button(q ? "清除搜索" : "制作记忆包", () => {
+                if (q) {
+                  search.value = "";
+                  filter();
+                } else makePack();
+              }),
+            );
+        }
+        search.oninput = filter;
+        filter();
+      }
+      refresh().catch(report);
+    </script>
+  </body>
+</html>
