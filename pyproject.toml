@@ -56,4 +56,4 @@ testpaths = ["tests"]
 
 [tool.setuptools.package-data]
 "app.api" = ["*.html"]
-"app.market" = ["*.html"]
+"app.market" = ["*.html", "*.js"]

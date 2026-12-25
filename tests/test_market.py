@@ -185,3 +185,105 @@ def test_multi_pack_ai_uses_authorized_sources(market, monkeypatch):
         "/market/ask", headers=author, json={"query": "TCP", "ai": True, "hits": hits}
     ).json()
     assert "M1" in data["answer"] and "M2" in data["answer"]
+
+
+def test_categories_buyer_review_and_anonymous_display(market):
+    client, _ = market
+    seller = register(client, "seller")
+    buyer = register(client, "buyer")
+    other = register(client, "other")
+    data = {"category": "考试复习", "price": 30, "title": "复习", "description": "资料"}
+    pid = client.post(
+        "/market/packs", headers=seller, data=data, files={"file": ("note.txt", BODY)}
+    ).json()["id"]
+    path = "/market/packs/" + pid
+    assert client.get(path + "/reviews", headers=buyer).status_code == 403
+    client.put(path + "/listing", headers=seller, json={"version": 1, "listed": True})
+    assert catalog(client, buyer)["packs"][0]["category"] == "考试复习"
+    payload = {"stars": 4, "comment": "很实用", "version": 1}
+    for member in [seller, buyer]:
+        assert client.put(path + "/review", headers=member, json=payload).status_code == 403
+    assert client.post(path + "/buy", headers=buyer, json=BUY).is_success
+    assert (
+        client.put(path + "/review", headers=buyer, json=dict(payload, stars=6)).status_code == 422
+    )
+    assert (
+        client.put(path + "/review", headers=buyer, json=dict(payload, version=2)).status_code
+        == 409
+    )
+    for n in (3, 4):
+        assert client.put(path + "/review", headers=buyer, json=dict(payload, stars=n)).is_success
+    assert client.get(path + "/reviews", headers=other).json() == [payload]
+    public = catalog(client, other)["packs"][0]
+    assert (public["reviews"], public["rating"], public["my_review"]) == (1, 4, None)
+    assert catalog(client, buyer)["packs"][0]["my_review"]["comment"] == "很实用"
+
+
+def test_market_source_planner_and_licenses(market, monkeypatch):
+    client, engine = market
+    seller = register(client, "author")
+    buyer = register(client, "reader")
+    path, pid = publish(client, seller)
+    private = upload(client, buyer, content="图书馆笔记").json()["id"]
+    hits = [{"pack_id": pack, "version": 1, "index": 0} for pack in [pid, private]]
+
+    def ask(mode, query="北洋园图书馆开放时间", items=hits):
+        return client.post(
+            "/market/ask", headers=buyer, json={"mode": mode, "query": query, "hits": items}
+        )
+
+    assert ask("auto").status_code == 403
+    assert ask("both").status_code == 403
+    assert ask("campus", "").status_code == 422
+    assert ask("unsupported").status_code == 422
+    client.post(path + "/buy", headers=buyer, json=BUY)
+    monkeypatch.setattr(get_settings(), "enable_llm_intent_recognition", True)
+    monkeypatch.setattr(
+        "app.retrieval.llm_intent.OpenAIIntentAnalyzer.analyze",
+        lambda *args, **kwargs: pytest.fail("unexpected remote analysis"),
+    )
+    assert ask("auto", "TCP原理").json()["route"] == "memory"
+    assert ask("auto", items=[]).json()["route"] == "campus"
+    for mode in ("auto", "both"):
+        response = ask(mode).json()
+        assert response["route"] == "both"
+        assert [e["kind"] for e in response["evidence"]] == ["purchased", "campus", "private"]
+        assert "[C1]" in response["answer"] and "[M1]" in response["answer"]
+    campus = ask("campus").json()
+    assert BODY not in str(campus) and len(campus["evidence"]) == 1
+    assert len(ask("memory", "").json()["evidence"]) == 2
+    with Session(engine) as db:
+        for table in [AuditLog, ConversationTurn, TaskSession]:
+            assert db.scalar(select(table)) is None
+
+
+def test_campus_search_excludes_nonpublic_docs(market, monkeypatch):
+    client, _ = market
+    reader = register(client, "reader")
+
+    def search(self, *args, **kwargs):
+        assert kwargs["role"] == "public" and kwargs["department"] is None
+        return [
+            {
+                "doc_id": level,
+                "title": "报到指南",
+                "source": "wiki",
+                "snippet": level,
+                "score": 0.8,
+                "metadata": {"access_level": level},
+            }
+            for level in ["internal", "public"]
+        ]
+
+    monkeypatch.setattr("app.planner.market.Retriever.retrieve", search)
+    response = client.post(
+        "/market/ask", headers=reader, json={"query": "新生报到流程", "mode": "campus"}
+    ).json()
+    assert len(response["evidence"]) == 1
+    assert "public" in response["answer"] and "internal" not in str(response)
+
+
+def test_browser_assets_whitelist(market):
+    c, _ = market
+    assert c.get("/market/semantic/worker.js").is_success
+    assert c.get("/market/semantic/unknown.json").status_code == 404

@@ -84,6 +84,7 @@
         color: var(--muted);
         padding: 8px;
       }
+      select,
       input:not([type="checkbox"]),
       textarea {
         border: 1px solid #cddbd5;
@@ -340,6 +341,20 @@
           padding: 17px;
         }
       }
+      select {
+        font: inherit;
+        color: var(--ink);
+        margin-top: 5px;
+      }
+      #output > div {
+        margin: 14px 0;
+      }
+      details {
+        margin-top: 10px;
+      }
+      summary {
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
@@ -572,6 +587,11 @@
           form.innerHTML =
             '<label>商品名称<input name="title" maxlength="80" required placeholder="如 计算机网络期末复习"></label><label>公开简介<textarea name="description" maxlength="400" required rows="2" placeholder="介绍知识范围和适用课程"></textarea></label><label>价格（积分）<input name="price" required type="number" min="0" max="10000" value="10"></label>';
         else form.append(node("p", "新版本将替换现有内容并自动下架。已购买用户仍可下载新版本。"));
+        if (!p) {
+          const label = node("label", "商品分类");
+          label.append(choose("category", state.categories));
+          form.append(label);
+        }
         const upload = node("label", "上传资料");
         const input = node("input");
         input.type = "file";
@@ -669,6 +689,50 @@
           ),
         );
       }
+      function choose(name, values) {
+        const select = node("select");
+        select.name = name;
+        select.setAttribute("aria-label", name);
+        for (const value of values) select.add(new Option(value, value));
+        return select;
+      }
+      async function reviews(p) {
+        const entries = await api("/packs/" + p.id + "/reviews");
+        const body = box("stack", node("b", p.title));
+        if (p.owned) {
+          const stars = choose("评分", ["5", "4", "3", "2", "1"]);
+          stars.value = String(p.my_review?.stars || 5);
+          const comment = node("textarea");
+          comment.placeholder = "简评将公开展示，请勿填写个人信息或复制付费内容";
+          comment.maxLength = 240;
+          comment.value = p.my_review?.comment || "";
+          body.append(
+            node("label", "你的评分（满分 5 分）"),
+            stars,
+            comment,
+            button("保存评价", async () => {
+              await api(
+                "/packs/" + p.id + "/review",
+                { stars: Number(stars.value), comment: comment.value, version: p.version },
+                "PUT",
+              );
+              $("modal").close();
+              await refresh();
+              message("评价已保存");
+            }),
+          );
+        }
+        if (!entries.length) body.append(node("p", "还没有买家评价"));
+        for (const entry of entries)
+          body.append(
+            box(
+              "panel",
+              node("b", "★ " + entry.stars + " / 5 · v" + entry.version),
+              node("p", entry.comment),
+            ),
+          );
+        dialog("买家评价", body);
+      }
       function card(p) {
         const saved = local.get(p.id),
           current = saved?.version === p.version;
@@ -686,7 +750,15 @@
           ),
           node("h3", p.title),
           node("p", p.description),
-          node("small", p.author + " · v" + p.version),
+          box(
+            "spread",
+            node("small", p.category + " · " + p.author + " · v" + p.version),
+            button(
+              p.rating ? "★ " + p.rating + " (" + p.reviews + ")" : p.owned ? "写评价" : "暂无评价",
+              () => reviews(p),
+              "flat",
+            ),
+          ),
         );
         if (tab === 3) {
           actions.append(
@@ -727,7 +799,54 @@
         n.append(footer);
         return n;
       }
-      function rank(packs, query) {
+      async function cacheVectors(cache) {
+        const db = await dbPromise;
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction("packs", "readwrite");
+          const store = tx.objectStore("packs");
+          const req = store.get([state.me.id, cache.id]);
+          req.onsuccess = () => {
+            // Never restore a removed, disabled or superseded pack after inference.
+            const pack = req.result;
+            if (pack?.enabled && pack.version === cache.version) store.put({ ...pack, ...cache });
+          };
+          tx.oncomplete = resolve;
+          tx.onabort = () => reject(tx.error);
+        });
+      }
+      let encoderWorker;
+      function semanticScores(packs, query, out) {
+        return new Promise((resolve, reject) => {
+          const worker = (encoderWorker ??= new Worker(base + "/semantic/worker.js", { type: "module" }));
+          let timer;
+          function finish(error, scores) {
+            clearTimeout(timer);
+            worker.onmessage = worker.onerror = null;
+            if (error) {
+              worker.terminate();
+              if (encoderWorker === worker) encoderWorker = null;
+              reject(error);
+            } else resolve(scores);
+          }
+          const reset = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => finish("模型加载超时"), 90000);
+          };
+          reset();
+          worker.onerror = (e) => finish(e.message);
+          worker.onmessage = ({ data }) => {
+            reset();
+            if (data.error) finish(data.error);
+            else if (data.cache)
+              cacheVectors(data.cache).catch(() => message("本机向量缓存失败，下次将重新计算"));
+            else if (data.progress) out.textContent = "正在本机建立索引 · " + data.progress;
+            else finish(null, data.scores);
+          };
+          worker.postMessage({ packs, query });
+        });
+      }
+      function rank(packs, query, scores) {
+        const vectors = new Map(scores.map((s) => [s.id + ":" + s.index, s.score]));
         const normalized = query
           .toLowerCase()
           .replace(/是什么|为什么|怎么|请问|多少|哪些|如何|什么|哪里|几点|[的了呢吗]/g, " ");
@@ -740,8 +859,11 @@
         for (const p of packs)
           p.facts.forEach((f, index) => {
             const content = (f.topic + " " + f.text).toLowerCase();
-            const score = [...tokens].filter((t) => content.includes(t)).length;
-            if (score) result.push({ score, hit: { pack_id: p.id, version: p.version, index } });
+            const count = [...tokens].filter((t) => content.includes(t)).length;
+            const similarity = vectors.get(p.id + ":" + index) || 0;
+            const score = count / Math.max(1, tokens.size) + similarity;
+            if (count || similarity >= 0.46)
+              result.push({ score, hit: { pack_id: p.id, version: p.version, index } });
           });
         return result
           .sort((a, b) => b.score - a.score)
@@ -760,52 +882,130 @@
           button("管理书架", () => render(1), "soft"),
         );
         const form = node("form", null, "panel stack");
-        form.innerHTML =
-          '<h2>向记忆提问</h2><textarea required name="query" rows="3" maxlength="1000" placeholder="输入问题，尽量带上资料里的关键词"></textarea><label><input type="checkbox" name="ai"> 用 AI 组织答案</label><small>默认仅提交匹配编号，问题留在本机。启用 AI 后将把问题和相关记忆发送给模型服务。</small><button>提问</button><div id="output"></div>';
+        form.innerHTML = `
+        <h2>向记忆提问</h2>
+        <label>知识来源
+        <select name="mode">
+          <option value="memory">只查书架</option>
+          <option value="auto">自动选择</option>
+          <option value="both">书架与校园联合查询</option>
+          <option value="campus">只查校园公开资料</option>
+        </select></label>
+        <textarea required name="query" rows="3" maxlength="1000" placeholder="输入问题，例如：我的笔记与校园公开资料中有哪些自习地点？"></textarea>
+        <label><input type="checkbox" name="semantic"> 本机语义检索</label>
+        <small id="modelInfo"></small>
+        <label><input type="checkbox" name="ai"> 用 AI 组织答案</label>
+        <small id="privacy"></small>
+        <button>提问</button><div id="output" role="status"></div>`;
         const submit = form.querySelector("button");
-        if (!state.ai_available) {
-          form.querySelector("label").hidden = true;
-          form.querySelector("small").textContent = "未配置模型，直接展示匹配原文。";
+        const { mode, ai, semantic } = form.elements;
+        ai.parentElement.hidden = !state.ai_available;
+        semantic.disabled = !state.semantic_available;
+        semantic.checked = state.semantic_available && localStorage.getItem("tju-semantic") === "yes";
+        semantic.onchange = () => localStorage.setItem("tju-semantic", semantic.checked ? "yes" : "no");
+        const info = form.querySelector("#modelInfo");
+        info.textContent = state.semantic_available
+          ? "首次使用从本站加载约 45 MB 模型和运行库。向量缓存在本机，失败时改用关键词。"
+          : "服务器未安装浏览器模型，使用关键词匹配。";
+        function options() {
+          const campusOnly = mode.value === "campus";
+          info.hidden = semantic.parentElement.hidden = campusOnly;
+          submit.disabled = mode.value === "memory" && !enabled.length;
+          submit.textContent = submit.disabled ? "请先下载并启用记忆包" : "提问";
+          form.querySelector("#privacy").textContent = ai.checked
+            ? "问题和选中资料将提交给配置的 AI 服务。"
+            : mode.value === "memory"
+              ? "仅发送匹配编号和版本，问题留在本机。"
+              : "问题会提交给本站查询校园公开资料，不调用外部大模型。";
         }
-        if (!enabled.length) {
-          submit.disabled = true;
-          submit.textContent = "请先下载并启用记忆包";
-        }
+        mode.onchange = ai.onchange = options;
+        options();
         form.onsubmit = async (e) => {
           e.preventDefault();
           const query = form.elements.query.value.trim();
-          if (!query) return;
+          if (!query || submit.disabled) return;
           const out = form.querySelector("#output");
+          const scope = mode.value,
+            generate = ai.checked;
+          submit.disabled = mode.disabled = ai.disabled = semantic.disabled = true;
           out.textContent = "正在匹配记忆…";
-          submit.disabled = true;
           try {
-            const active = await storage("load");
-            const hits = rank(
-              active.filter(
-                (p) => p.enabled && enabled.some((e) => e.id === p.id && e.version === p.version),
-              ),
-              query,
-            );
-            const ai = form.elements.ai.checked;
-            const result = await api("/ask", { query: ai ? query : undefined, hits, ai });
-            out.textContent = result.answer;
+            let hits = [],
+              method = "关键词";
+            if (scope !== "campus") {
+              const packs = (await storage("load")).filter(
+                (p) => p.enabled && enabled.some((o) => o.id === p.id && o.version === p.version),
+              );
+              let scores = [];
+              if (semantic.checked && packs.length) {
+                out.textContent = "正在加载本机语义模型…";
+                try {
+                  scores = await semanticScores(packs, query, out);
+                  method = "语义与关键词";
+                } catch {
+                  method = "模型不可用，已改用关键词";
+                }
+              }
+              // Recheck the shelf in case another tab changed it while indexing.
+              const current = await storage("load");
+              hits = rank(
+                packs.filter((p) =>
+                  current.some((c) => c.enabled && c.id === p.id && c.version === p.version),
+                ),
+                query,
+                scores,
+              );
+            }
+            if (!out.isConnected) return;
+            out.textContent = "正在核对来源…";
+            const result = await api("/ask", {
+              mode: scope,
+              query: generate || scope !== "memory" ? query : undefined,
+              hits,
+              ai: generate,
+            });
+            const route = { memory: "书架", campus: "校园", both: "书架 + 校园" }[result.route];
+            const sources = { private: "自制", purchased: "已购", campus: "校园" };
+            const summary =
+              route +
+              (result.route === "campus" ? "" : " · " + method) +
+              " · " +
+              result.evidence.length +
+              " 条依据";
+            out.replaceChildren(node("span", summary, "pill"), node("div", result.answer));
             for (const item of result.evidence) {
               const details = node("details");
               details.append(
-                node("summary", "[" + item.doc_id + "] " + item.title + " · " + item.source),
+                node(
+                  "summary",
+                  "[" + item.doc_id + "] " + sources[item.kind] + " · " + item.title + " · " + item.source,
+                ),
                 node("blockquote", item.snippet),
               );
+              if (item.url?.startsWith("https://")) {
+                const link = node("a", "查看校园原文 ↗");
+                link.href = item.url;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                details.append(link);
+              }
               out.append(details);
             }
           } catch (e) {
             out.textContent = e.message;
           } finally {
-            submit.disabled = false;
+            mode.disabled = ai.disabled = false;
+            semantic.disabled = !state.semantic_available;
+            options();
           }
         };
         return box("two", left, form);
       }
       function render(next) {
+        if (encoderWorker) {
+          encoderWorker.terminate();
+          encoderWorker = null;
+        }
         tab = next;
         $("tabs").replaceChildren(
           ...tabs.map((t, i) => button(t, () => refresh(i), i === tab ? "active" : "")),
@@ -845,7 +1045,19 @@
         search.id = "search";
         search.placeholder = "搜索名称、简介或作者";
         search.type = "search";
-        if (tab === 0) heading.append(search);
+        const category = choose("筛选分类", ["全部分类", ...state.categories]);
+        const sort = choose("排序", ["最新创建", "为我推荐", "评分优先", "低价优先"]);
+        const interests = new Set(
+          owned.filter((p) => p.owned && p.category !== "其他").map((p) => p.category),
+        );
+        if (tab === 0) {
+          heading.append(search);
+          const controls = box("row", category, sort);
+          category.style.width = sort.style.width = "auto";
+          controls.style.marginTop = "12px";
+          controls.append(node("small", "推荐优先展示已购同类和高评分商品"));
+          view.append(controls);
+        }
         if (tab === 1) {
           heading.append(button("去提问 →", () => render(2)));
           view.append(
@@ -857,29 +1069,40 @@
         view.append(grid, empty);
         function filter() {
           const q = search.value.trim().toLowerCase();
-          const results = packs.filter((p) =>
-            [p.title, p.description, p.author].join(" ").toLowerCase().includes(q),
+          const filtered = q || category.selectedIndex > 0;
+          const results = packs.filter(
+            (p) =>
+              (!category.selectedIndex || category.value === p.category) &&
+              [p.title, p.description, p.author, p.category].join(" ").toLowerCase().includes(q),
           );
+          function priority(p) {
+            if (p.owned || p.mine) return -1;
+            return (interests.has(p.category) ? 6 : 0) + (p.rating || 0);
+          }
+          if (sort.value === "为我推荐") results.sort((a, b) => priority(b) - priority(a));
+          if (sort.value === "评分优先") results.sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
+          if (sort.value === "低价优先") results.sort((a, b) => a.price - b.price);
           grid.replaceChildren(...results.map(card));
           empty.hidden = !!results.length;
           if (!results.length)
             empty.replaceChildren(
               node(
                 "h3",
-                q
+                filtered
                   ? "没有匹配的记忆包"
                   : ["还没有上架的记忆包", "书架上还没有记忆包", "", "还没有发布记录"][tab],
               ),
-              node("p", q ? "尝试更换关键词。" : "从一份课堂笔记开始，制作你的第一个记忆包。"),
-              button(q ? "清除搜索" : "制作记忆包", () => {
-                if (q) {
+              node("p", filtered ? "尝试更换关键词。" : "从一份课堂笔记开始，制作你的第一个记忆包。"),
+              button(filtered ? "清除筛选" : "制作记忆包", () => {
+                if (filtered) {
+                  category.selectedIndex = 0;
                   search.value = "";
                   filter();
                 } else makePack();
               }),
             );
         }
-        search.oninput = filter;
+        search.oninput = category.onchange = sort.onchange = filter;
         filter();
       }
       refresh().catch(report);

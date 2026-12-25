@@ -55,3 +55,19 @@ class Purchase(Base):
     pack_id: Mapped[str] = mapped_column(ForeignKey(Pack.id), index=True)
     amount: Mapped[int]
     created: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class PackTopic(Base):
+    __tablename__ = "market_pack_topics"
+
+    pack_id: Mapped[str] = mapped_column(ForeignKey(Pack.id, ondelete="CASCADE"), primary_key=True)
+    category: Mapped[str] = mapped_column(String(24))
+
+
+class Review(Base):
+    __tablename__ = "market_reviews"
+
+    order_id: Mapped[str] = mapped_column(ForeignKey(Purchase.id), primary_key=True)
+    stars: Mapped[int]
+    comment: Mapped[str] = mapped_column(String(240))
+    version: Mapped[int]

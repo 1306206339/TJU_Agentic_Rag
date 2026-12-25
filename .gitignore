@@ -17,3 +17,4 @@ data/wiki_tjubot/
 build/
 dist/
 *.log
+data/market_model/
