@@ -287,3 +287,69 @@ def test_browser_assets_whitelist(market):
     c, _ = market
     assert c.get("/market/semantic/worker.js").is_success
     assert c.get("/market/semantic/unknown.json").status_code == 404
+
+
+def test_preview_requires_author_opt_in_and_is_version_bound(market):
+    c, _ = market
+    seller, reader = register(c, "writer"), register(c, "reader")
+    pid = upload(c, seller).json()["id"]
+    path = "/market/packs/" + pid
+
+    def listing(member, sample="", version=1, listed=True):
+        return c.put(
+            path + "/listing",
+            headers=member,
+            json={"sample": sample, "version": version, "listed": listed},
+        )
+
+    assert listing(reader, "TCP").status_code == 403
+    assert listing(seller, "不在原文").status_code == 422
+    assert listing(seller, BODY).status_code == 422
+    assert not catalog(c, reader)["packs"]
+    assert listing(seller, "TCP").is_success
+    assert catalog(c, reader)["packs"][0]["sample"] == "TCP"
+    assert BODY not in str(catalog(c, reader))
+    assert c.get(path, headers=reader).status_code == 403
+    assert listing(seller, listed=False).is_success
+    assert listing(seller).is_success
+    assert catalog(c, reader)["packs"][0]["sample"] is None
+    assert listing(seller, "TCP").is_success
+    assert c.put(
+        path, headers=seller, data={"version": 1}, files={"file": ("n.txt", "第二版未公开的资料")}
+    ).is_success
+    assert listing(seller, version=2).is_success
+    assert catalog(c, reader)["packs"][0]["sample"] is None
+
+
+def test_edit_unlisted_details_keeps_previous_order_and_catches_stale_price(market):
+    c, _ = market
+    seller, reader, newcomer = register(c, "seller"), register(c, "reader"), register(c, "newcomer")
+    path, _ = publish(c, seller)
+    details = {
+        "version": 1,
+        "title": "新版标题",
+        "price": 40,
+        "description": "介绍",
+        "category": "考试复习",
+    }
+
+    def change(member=seller):
+        return c.put(path + "/details", headers=member, json=details)
+
+    assert change().status_code == 409
+    assert c.post(path + "/buy", headers=reader, json=BUY).is_success
+    c.put(path + "/listing", headers=seller, json={"version": 1, "listed": False})
+    assert change(reader).status_code == 403
+    assert change().is_success
+    assert catalog(c, reader)["orders"][0]["amount"] == 30
+    assert c.get(path, headers=reader).json()["facts"][0]["text"] == BODY
+    c.put(path + "/listing", headers=seller, json={"version": 1, "listed": True})
+    pack = catalog(c, newcomer)["packs"][0]
+    assert (pack["title"], pack["category"], pack["price"], pack["version"]) == (
+        "新版标题",
+        "考试复习",
+        40,
+        1,
+    )
+    assert c.post(path + "/buy", headers=newcomer, json=BUY).status_code == 409
+    assert catalog(c, newcomer)["me"]["credits"] == 100

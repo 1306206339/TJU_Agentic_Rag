@@ -71,3 +71,13 @@ class Review(Base):
     stars: Mapped[int]
     comment: Mapped[str] = mapped_column(String(240))
     version: Mapped[int]
+
+
+class Sample(Base):
+    """Only an excerpt explicitly approved by the author may be public."""
+
+    __tablename__ = "market_samples"
+
+    pack_id: Mapped[str] = mapped_column(ForeignKey(Pack.id, ondelete="CASCADE"), primary_key=True)
+    version: Mapped[int]
+    excerpt: Mapped[str] = mapped_column(String(120))

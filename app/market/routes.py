@@ -17,7 +17,7 @@ from app.agent.answering import build_answer
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.market.extract import extract
-from app.market.models import Login, Member, Pack, PackTopic, Purchase, Review
+from app.market.models import Login, Member, Pack, PackTopic, Purchase, Review, Sample
 from app.planner.market import plan_sources
 
 DB = Annotated[Session, Depends(get_db)]
@@ -34,6 +34,11 @@ router = APIRouter(prefix="/market", tags=["market"], dependencies=[Depends(no_c
 @router.get("", response_class=HTMLResponse)
 def page():
     return Path(__file__).with_name("market.html").read_text(encoding="utf-8")
+
+
+@router.get("/study.js", include_in_schema=False)
+def study_script():
+    return FileResponse(Path(__file__).with_name("study.js"), media_type="text/javascript")
 
 
 ASSETS = Path(__file__).resolve().parents[2] / "data/market_model"
@@ -152,7 +157,11 @@ def catalog(db: DB, user: User):
         )
     }
     rows = db.execute(
-        select(Pack, Member.name, PackTopic.category)
+        select(Pack, Member.name, PackTopic.category, Sample.excerpt)
+        .outerjoin(
+            Sample,
+            (Sample.pack_id == Pack.id) & (Sample.version == Pack.version) & Pack.listed.is_(True),
+        )
         .outerjoin(PackTopic, PackTopic.pack_id == Pack.id)
         .options(defer(Pack.facts))
         .join(Member, Member.id == Pack.author)
@@ -175,13 +184,14 @@ def catalog(db: DB, user: User):
                 "price": p.price,
                 "count": p.count,
                 "listed": p.listed,
+                "sample": excerpt,
                 "version": p.version,
                 "method": p.method,
                 "category": category or "其他",
                 "my_review": mine.get(p.id),
                 **scores.get(p.id, {"reviews": 0, "rating": None}),
             }
-            for p, name, category in rows
+            for p, name, category, excerpt in rows
         ],
         "orders": [
             {
@@ -265,19 +275,57 @@ def discard(pack_id: str, version: int, db: DB, user: User):
     )
     if not result.rowcount:
         raise HTTPException(409, "仅能删除未售出且已下架的当前版本")
+    db.execute(delete(Sample).where(Sample.pack_id == pack_id))
     db.execute(delete(PackTopic).where(PackTopic.pack_id == pack_id))
+    db.commit()
+    return {"ok": True}
+
+
+class ProductDetails(BaseModel):
+    version: int
+    title: str = Field(min_length=1, max_length=80)
+    description: str = Field(min_length=1, max_length=400)
+    price: int = Field(strict=True, ge=0, le=10000)
+    category: Category
+
+
+@router.put("/packs/{pack_id}/details")
+def edit_details(pack_id: str, payload: ProductDetails, db: DB, user: User):
+    require_pack(db, pack_id, user, author_only=True)
+    title, description = payload.title.strip(), payload.description.strip()
+    if not title or not description:
+        raise HTTPException(422, "请填写商品名称和简介")
+    result = db.execute(
+        update(Pack)
+        .where(
+            Pack.id == pack_id,
+            Pack.author == user,
+            Pack.version == payload.version,
+            Pack.listed.is_(False),
+        )
+        .values(title=title, description=description, price=payload.price)
+    )
+    if not result.rowcount:
+        raise HTTPException(409, "请先下架并刷新商品信息")
+    db.merge(PackTopic(pack_id=pack_id, category=payload.category))
     db.commit()
     return {"ok": True}
 
 
 class Listing(BaseModel):
     listed: bool
+    sample: str = Field(default="", max_length=120)
     version: int
 
 
 @router.put("/packs/{pack_id}/listing")
 def listing(pack_id: str, payload: Listing, db: DB, user: User):
-    require_pack(db, pack_id, user, author_only=True)
+    pack = require_pack(db, pack_id, user, author_only=True)
+    sample = payload.sample.strip() if payload.listed else ""
+    if sample:
+        limit = sum(len(card["text"]) for card in pack.facts) // 2
+        if len(sample) > limit or not any(sample in card["text"] for card in pack.facts):
+            raise HTTPException(422, "试读须为单条记忆的连续原文，最多公开全部内容的一半")
     result = db.execute(
         update(Pack)
         .where(Pack.id == pack_id, Pack.version == payload.version)
@@ -285,6 +333,9 @@ def listing(pack_id: str, payload: Listing, db: DB, user: User):
     )
     if not result.rowcount:
         raise HTTPException(409, "版本已变化，请刷新后重试")
+    db.execute(delete(Sample).where(Sample.pack_id == pack_id))
+    if sample:
+        db.add(Sample(pack_id=pack_id, version=payload.version, excerpt=sample))
     db.commit()
     return {"ok": True}
 
@@ -314,6 +365,7 @@ def replace(
     )
     if not result.rowcount:
         raise HTTPException(409, "版本已变化，请刷新后重试")
+    db.execute(delete(Sample).where(Sample.pack_id == pack_id))
     db.commit()
     return {"ok": True}
 

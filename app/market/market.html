@@ -346,6 +346,10 @@
         color: var(--ink);
         margin-top: 5px;
       }
+      #thread blockquote {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
       #output > div {
         margin: 14px 0;
       }
@@ -423,10 +427,11 @@
       <div id="body" style="margin-top: 16px"></div>
     </dialog>
     <div id="notice" role="status"></div>
+    <script src="./market/study.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       const base = location.pathname.replace(/\/$/, "");
-      const tabs = ["记忆商城", "我的书架", "记忆问答", "我的发布", "交易记录"];
+      const tabs = ["记忆商城", "我的书架", "记忆问答", "我的发布", "交易记录", "书架自测"];
       let token = sessionStorage.getItem("marketToken"),
         state,
         local = new Map(),
@@ -580,18 +585,225 @@
         );
         render(next);
       }
+      async function reloadShelf(next = 1) {
+        local = new Map((await storage("load")).map((p) => [p.id, p]));
+        render(next);
+      }
+      function noteEditor(pack) {
+        const form = node("form", null, "stack");
+        form.innerHTML = `
+          <label>标题<input name="title" maxlength="80" required placeholder="比如：网络复习笔记"></label>
+          <label>导入 UTF-8 文件（可选）<input type="file" accept=".txt,.md"></label>
+          <label>笔记内容<textarea name="text" rows="8" required placeholder="粘贴文字或从文件导入，用换行分隔知识点。"></textarea></label>
+          <small>笔记只保存在此浏览器当前账号下，不会上传或出售。清除站点数据后无法恢复。</small>
+          <button>保存到本机</button>`;
+        const { title, text } = form.elements;
+        if (pack) {
+          title.value = pack.title;
+          text.value = pack.raw;
+        }
+        const submit = form.querySelector("button"),
+          file = form.querySelector("[type=file]");
+        file.onchange = async () => {
+          const f = file.files[0];
+          if (!f) return;
+          submit.disabled = true;
+          try {
+            if (!/\.(txt|md)$/i.test(f.name) || f.size > 256000)
+              throw Error("请选择 250 KB 以内的 TXT 或 MD 文件");
+            const raw = await f.text();
+            Study.splitNotes(raw);
+            text.value = raw;
+            if (!title.value) title.value = f.name.replace(/\.[^.]*$/, "").slice(0, 80);
+            $("error").textContent = "";
+          } catch (e) {
+            report(e);
+          } finally {
+            submit.disabled = false;
+          }
+        };
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          if (submit.disabled) return;
+          submit.disabled = true;
+          try {
+            const facts = Study.splitNotes(text.value);
+            if (!title.value.trim()) throw Error("请填写标题");
+            const id =
+              pack?.id || "local-" + Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+            await storage("put", {
+              id,
+              title: title.value.trim(),
+              facts,
+              raw: text.value,
+              personal: true,
+              version: (pack?.version || 0) + 1,
+              enabled: pack?.enabled ?? true,
+            });
+            $("modal").close();
+            await reloadShelf();
+          } catch (e) {
+            report(e);
+          } finally {
+            submit.disabled = false;
+          }
+        };
+        dialog(pack ? "编辑本机笔记" : "新建本机笔记", form);
+      }
+      function noteCard(p) {
+        const n = node("article");
+        n.append(
+          box("spread", node("span", "仅本机", "pill"), node("small", p.enabled ? "已启用" : "已停用")),
+          node("h3", p.title),
+          node("p", p.raw.slice(0, 90) + (p.raw.length > 90 ? "…" : "")),
+          node("small", p.facts.length + " 条记忆 · v" + p.version),
+          box(
+            "row",
+            button(p.enabled ? "停用" : "启用", async () => {
+              await storage("put", { ...p, enabled: !p.enabled });
+              await reloadShelf();
+            }),
+            button("编辑", () => noteEditor(p), "soft"),
+            button(
+              "导出",
+              () => {
+                const a = node("a");
+                a.download = p.title + ".txt";
+                a.href = URL.createObjectURL(new Blob([p.raw], { type: "text/plain;charset=utf-8" }));
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+              },
+              "soft",
+            ),
+            button(
+              "删除",
+              () =>
+                dialog(
+                  "删除本机笔记",
+                  box(
+                    "stack",
+                    node("p", "确定删除「" + p.title + "」？此操作无法撤销。"),
+                    button("确认删除", async () => {
+                      await storage("delete", p.id);
+                      $("modal").close();
+                      await reloadShelf();
+                    }),
+                  ),
+                ),
+              "flat",
+            ),
+          ),
+        );
+        return n;
+      }
+      function quizView(owned) {
+        const view = box("stack panel");
+        const packs = owned
+          .map((p) => local.get(p.id))
+          .filter((p) => p?.enabled && owned.some((o) => o.id === p.id && o.version === p.version));
+        const questions = Study.exercises(packs);
+        if (!questions.length) {
+          view.append(
+            node("h2", "书架自测"),
+            node("p", "请启用包含定义、引号、英文术语或数字的笔记，再来生成填空题。"),
+            button("管理书架", () => render(1)),
+          );
+          return view;
+        }
+        let i = 0,
+          wrong = [];
+        function show() {
+          if (i === questions.length) {
+            view.replaceChildren(node("h2", "本轮答对 " + (i - wrong.length) + " / " + i + " 题"));
+            for (const q of wrong)
+              view.append(
+                box(
+                  "panel",
+                  node("small", q.source),
+                  node("b", q.prompt),
+                  node("p", "原文答案：" + q.answer + " · 你的回答：" + q.given),
+                ),
+              );
+            view.append(button("再练一轮", () => refresh(5)));
+            return;
+          }
+          const q = questions[i],
+            form = node("form", null, "stack"),
+            field = node("input");
+          field.required = true;
+          field.placeholder = "填写原文中缺少的内容";
+          field.autocomplete = "off";
+          const submit = node("button", "核对答案");
+          form.append(
+            node("h2", "书架自测 · " + (i + 1) + " / " + questions.length),
+            node("small", "自动从启用的本机资料中出题，按原文核对，忽略大小写和空格。"),
+            node("h3", q.prompt),
+            field,
+            submit,
+          );
+          form.onsubmit = (e) => {
+            e.preventDefault();
+            if (!field.value.trim() || field.disabled) return;
+            field.disabled = true;
+            submit.remove();
+            const ok = Study.normalize(field.value) === Study.normalize(q.answer);
+            if (!ok) wrong.push({ ...q, given: field.value });
+            form.append(
+              node("b", ok ? "回答正确" : "原文答案：" + q.answer),
+              node("blockquote", q.text),
+              node("small", q.source),
+              button(i + 1 === questions.length ? "查看结果" : "下一题", () => {
+                i++;
+                show();
+              }),
+            );
+          };
+          view.replaceChildren(form);
+        }
+        show();
+        return view;
+      }
+      function productFields(form, p) {
+        form.innerHTML =
+          '<label>商品名称<input name="title" maxlength="80" required placeholder="如 计算机网络期末复习"></label><label>公开简介<textarea name="description" maxlength="400" required rows="2" placeholder="介绍知识范围和适用课程"></textarea></label><label>价格（积分）<input name="price" required type="number" min="0" max="10000" value="10"></label>';
+
+        const label = node("label", "商品分类");
+        label.append(choose("category", state.categories));
+        form.append(label);
+        if (p)
+          for (const key of ["title", "description", "price", "category"]) form.elements[key].value = p[key];
+      }
+      function editProduct(p) {
+        const form = node("form", null, "stack");
+        productFields(form, p);
+        const submit = node("button", "保存商品信息");
+        form.append(node("small", "修改后需要重新上架。已购用户保留原授权和成交金额。"), submit);
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const data = Object.fromEntries(new FormData(form));
+          submit.disabled = true;
+          try {
+            await api(
+              "/packs/" + p.id + "/details",
+              { ...data, price: Number(data.price), version: p.version },
+              "PUT",
+            );
+            $("modal").close();
+            await refresh(3);
+            message("商品信息已保存");
+          } catch (e) {
+            report(e);
+          } finally {
+            submit.disabled = false;
+          }
+        };
+        dialog("编辑商品", form);
+      }
       function makePack(p) {
         if (!state) return auth();
         const form = node("form", null, "stack");
-        if (!p)
-          form.innerHTML =
-            '<label>商品名称<input name="title" maxlength="80" required placeholder="如 计算机网络期末复习"></label><label>公开简介<textarea name="description" maxlength="400" required rows="2" placeholder="介绍知识范围和适用课程"></textarea></label><label>价格（积分）<input name="price" required type="number" min="0" max="10000" value="10"></label>';
+        if (!p) productFields(form);
         else form.append(node("p", "新版本将替换现有内容并自动下架。已购买用户仍可下载新版本。"));
-        if (!p) {
-          const label = node("label", "商品分类");
-          label.append(choose("category", state.categories));
-          form.append(label);
-        }
         const upload = node("label", "上传资料");
         const input = node("input");
         input.type = "file";
@@ -634,8 +846,8 @@
         dialog(p ? "更新记忆包" : "制作记忆包", form);
       }
       $("upload").onclick = () => makePack();
-      async function listing(p) {
-        await api("/packs/" + p.id + "/listing", { listed: !p.listed, version: p.version }, "PUT");
+      async function listing(p, sample = "") {
+        await api("/packs/" + p.id + "/listing", { listed: !p.listed, version: p.version, sample }, "PUT");
         $("modal").close();
         await refresh(3);
         message(p.listed ? "已下架，原买家仍可使用" : "已上架");
@@ -643,7 +855,19 @@
       async function preview(p) {
         const data = await api("/packs/" + p.id);
         const body = box("stack", node("p", p.description));
-        if (p.mine) body.append(button(p.listed ? "下架" : "确认上架", () => listing(p)));
+        if (p.mine && p.listed) body.append(button("下架", () => listing(p)));
+        if (p.mine && !p.listed) {
+          const sample = node("textarea"),
+            limit = Math.min(
+              120,
+              Math.floor(data.facts.reduce((n, f) => n + Array.from(f.text).length, 0) / 2),
+            );
+          sample.placeholder = "从下方复制连续原文，留空则不公开";
+          sample.name = "sample";
+          sample.maxLength = limit;
+          if (limit) body.append(node("label", "公开试读（可选，最多 " + limit + " 字）"), sample);
+          body.append(button("确认上架", () => listing(p, sample.value)));
+        }
         for (const f of data.facts)
           body.append(
             box("panel", node("small", "第 " + f.section + " 段 · " + f.topic), node("div", f.text)),
@@ -663,6 +887,7 @@
             "stack",
             node("h3", p.title),
             node("p", p.description),
+            node("blockquote", p.sample ? "试读 · " + p.sample : "作者暂未提供试读"),
             node("p", "将支付 " + p.price + " 积分给 " + p.author + "。购买后可反复下载，包含后续版本。"),
             button("确认支付 " + p.price + " 积分", async () => {
               await api("/packs/" + p.id + "/buy", { price: p.price, version: p.version });
@@ -734,6 +959,7 @@
         dialog("买家评价", body);
       }
       function card(p) {
+        if (p.personal) return noteCard(p);
         const saved = local.get(p.id),
           current = saved?.version === p.version;
         const n = node("article"),
@@ -760,12 +986,21 @@
             ),
           ),
         );
+        if (tab === 0 && p.sample)
+          n.append(
+            button(
+              "试读",
+              () => dialog(p.title, box("stack", node("p", "作者公开试读"), node("blockquote", p.sample))),
+              "soft",
+            ),
+          );
         if (tab === 3) {
           actions.append(
             button("查看", () => preview(p), "soft"),
             button("更新", () => makePack(p), "soft"),
             button(p.listed ? "下架" : "上架", () => (p.listed ? listing(p) : preview(p))),
           );
+          if (!p.listed) actions.append(button("编辑商品", () => editProduct(p), "soft"));
           if (!p.listed && !state.orders.some((o) => o.sale && o.pack_id === p.id))
             actions.append(button("删除", () => discard(p), "flat"));
         } else if (tab === 1) {
@@ -878,7 +1113,7 @@
         const left = box("stack panel", node("h3", "已启用 · " + enabled.length));
         for (const p of enabled) left.append(node("div", p.title + " · v" + p.version, "pill"));
         left.append(
-          node("p", "从本机启用的记忆中匹配最多 5 条原文。此处的问答不写入校园助手聊天记录。"),
+          node("p", "可以接着问“那它呢？”或“为什么？”。本机笔记单独显示原文，不发给模型。"),
           button("管理书架", () => render(1), "soft"),
         );
         const form = node("form", null, "panel stack");
@@ -896,7 +1131,9 @@
         <small id="modelInfo"></small>
         <label><input type="checkbox" name="ai"> 用 AI 组织答案</label>
         <small id="privacy"></small>
-        <button>提问</button><div id="output" role="status"></div>`;
+        <button>提问</button><div id="output" role="status"></div>
+        <div class="spread" id="threadActions" hidden><small>最近 5 轮仅在本页保留，切换来源或离开即清空。</small></div>
+        <div id="thread" class="stack"></div>`;
         const submit = form.querySelector("button");
         const { mode, ai, semantic } = form.elements;
         ai.parentElement.hidden = !state.ai_available;
@@ -913,17 +1150,33 @@
           submit.disabled = mode.value === "memory" && !enabled.length;
           submit.textContent = submit.disabled ? "请先下载并启用记忆包" : "提问";
           form.querySelector("#privacy").textContent = ai.checked
-            ? "问题和选中资料将提交给配置的 AI 服务。"
+            ? "问题、追问涉及的前文问题和选中商城或校园资料会提交给 AI 服务。"
             : mode.value === "memory"
               ? "仅发送匹配编号和版本，问题留在本机。"
-              : "问题会提交给本站查询校园公开资料，不调用外部大模型。";
+              : "问题和追问涉及的前文问题会交给本站查询校园资料，不调用外部大模型。";
         }
-        mode.onchange = ai.onchange = options;
+        const history = form.querySelector("#thread"),
+          actions = form.querySelector("#threadActions");
+        let turns = [];
+        function clearThread() {
+          turns = [];
+          actions.hidden = true;
+          history.replaceChildren();
+          form.querySelector("#output").replaceChildren();
+        }
+        actions.append(button("清空对话", clearThread, "flat"));
+        mode.onchange = ai.onchange = () => {
+          clearThread();
+          options();
+        };
+
         options();
         form.onsubmit = async (e) => {
           e.preventDefault();
-          const query = form.elements.query.value.trim();
-          if (!query || submit.disabled) return;
+          const question = form.elements.query.value.trim();
+          if (!question || submit.disabled) return;
+          const query = Study.resolve(question, turns);
+          actions.hidden = true;
           const out = form.querySelector("#output");
           const scope = mode.value,
             generate = ai.checked;
@@ -931,7 +1184,9 @@
           out.textContent = "正在匹配记忆…";
           try {
             let hits = [],
-              method = "关键词";
+              method = "关键词",
+              privateEvidence = [];
+            const follows = turns.length > 0 && Study.followUp(question);
             if (scope !== "campus") {
               const packs = (await storage("load")).filter(
                 (p) => p.enabled && enabled.some((o) => o.id === p.id && o.version === p.version),
@@ -955,24 +1210,52 @@
                 query,
                 scores,
               );
+              const byId = new Map(current.map((p) => [p.id, p]));
+              if (follows && !hits.length) {
+                hits = turns.at(-1).hits.filter((h) => {
+                  const p = byId.get(h.pack_id);
+                  return p?.enabled && p.version === h.version;
+                });
+              }
+              for (const hit of hits) {
+                const p = byId.get(hit.pack_id);
+                if (!p.personal) continue;
+                const f = p.facts[hit.index];
+                privateEvidence.push({
+                  doc_id: "L" + (privateEvidence.length + 1),
+                  kind: "local",
+                  title: p.title,
+                  source: "第 " + f.section + " 段",
+                  snippet: f.text,
+                });
+              }
             }
             if (!out.isConnected) return;
+            const remoteHits = hits.filter((h) => !h.pack_id.startsWith("local-"));
             out.textContent = "正在核对来源…";
-            const result = await api("/ask", {
-              mode: scope,
-              query: generate || scope !== "memory" ? query : undefined,
-              hits,
-              ai: generate,
-            });
-            const route = { memory: "书架", campus: "校园", both: "书架 + 校园" }[result.route];
-            const sources = { private: "自制", purchased: "已购", campus: "校园" };
+            const result =
+              scope === "memory" && !remoteHits.length
+                ? { answer: "", route: "memory", evidence: [] }
+                : await api("/ask", {
+                    mode: scope,
+                    query: generate || scope !== "memory" ? query : undefined,
+                    hits: remoteHits,
+                    ai: generate,
+                  });
+            const localText = privateEvidence.map((f) => "[" + f.doc_id + "] " + f.snippet).join("\n\n");
+            const answer =
+              [localText, result.evidence.length ? result.answer : ""].filter(Boolean).join("\n\n") ||
+              "所选来源中没有找到相关依据，请更换关键词或知识来源。";
+            result.evidence.unshift(...privateEvidence);
+            const route =
+              [...new Set(result.evidence.map((e) => (e.kind === "campus" ? "校园" : "书架")))].join(" + ") ||
+              "未命中";
+            const sources = { local: "仅本机", private: "自制", purchased: "已购", campus: "校园" };
             const summary =
-              route +
-              (result.route === "campus" ? "" : " · " + method) +
-              " · " +
-              result.evidence.length +
-              " 条依据";
-            out.replaceChildren(node("span", summary, "pill"), node("div", result.answer));
+              route + (scope === "campus" ? "" : " · " + method) + " · " + result.evidence.length + " 条依据";
+            out.replaceChildren(node("span", summary, "pill"), node("h3", question));
+            if (follows) out.append(node("small", "接着问 · " + turns.at(-1).anchor));
+            out.append(node("div", answer));
             for (const item of result.evidence) {
               const details = node("details");
               details.append(
@@ -991,9 +1274,23 @@
               }
               out.append(details);
             }
+            turns.push({ question, anchor: follows ? turns.at(-1).anchor : question, answer, hits });
+            turns = turns.slice(-5);
+            history.replaceChildren(
+              ...turns
+                .slice(0, -1)
+                .reverse()
+                .map((t) => {
+                  const details = node("details");
+                  details.append(node("summary", t.question), node("blockquote", t.answer));
+                  return details;
+                }),
+            );
+            form.elements.query.value = "";
           } catch (e) {
             out.textContent = e.message;
           } finally {
+            actions.hidden = !turns.length;
             mode.disabled = ai.disabled = false;
             semantic.disabled = !state.semantic_available;
             options();
@@ -1012,7 +1309,18 @@
         );
         const view = $("view");
         view.replaceChildren();
-        const owned = state.packs.filter((p) => p.mine || p.owned);
+        for (const p of state.packs) {
+          const copy = local.get(p.id);
+          if (copy) copy.title = p.title;
+        }
+        const owned = [
+          ...Array.from(local.values()).filter((p) => p.personal),
+          ...state.packs.filter((p) => p.mine || p.owned),
+        ];
+        if (tab === 5) {
+          view.append(quizView(owned));
+          return;
+        }
         if (tab === 2) {
           view.append(askView(owned));
           return;
@@ -1059,11 +1367,18 @@
           view.append(controls);
         }
         if (tab === 1) {
-          heading.append(button("去提问 →", () => render(2)));
+          heading.append(
+            box(
+              "row",
+              button("新建本机笔记", () => noteEditor(), "soft"),
+              button("去提问 →", () => render(2)),
+            ),
+          );
           view.append(
             node("p", "已购和自制记忆可重复下载。本机副本保留在当前浏览器，使用公共电脑时请移出本机。"),
           );
         }
+        if (tab === 1 || tab === 3) heading.append(search);
         const grid = box("grid"),
           empty = box("empty");
         view.append(grid, empty);
@@ -1073,7 +1388,7 @@
           const results = packs.filter(
             (p) =>
               (!category.selectedIndex || category.value === p.category) &&
-              [p.title, p.description, p.author, p.category].join(" ").toLowerCase().includes(q),
+              [p.title, p.description, p.author, p.category, p.raw].join(" ").toLowerCase().includes(q),
           );
           function priority(p) {
             if (p.owned || p.mine) return -1;
