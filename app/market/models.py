@@ -81,3 +81,20 @@ class Sample(Base):
     pack_id: Mapped[str] = mapped_column(ForeignKey(Pack.id, ondelete="CASCADE"), primary_key=True)
     version: Mapped[int]
     excerpt: Mapped[str] = mapped_column(String(120))
+
+
+class Suspension(Base):
+    __tablename__ = "market_suspensions"
+    member_id: Mapped[str] = mapped_column(ForeignKey(Member.id), primary_key=True)
+
+
+class Hold(Base):
+    __tablename__ = "market_holds"
+    pack_id: Mapped[str] = mapped_column(ForeignKey(Pack.id, ondelete="CASCADE"), primary_key=True)
+
+
+class Report(Base):
+    __tablename__ = "market_reports"
+    pack_id: Mapped[str] = mapped_column(ForeignKey(Pack.id, ondelete="CASCADE"), primary_key=True)
+    reporter: Mapped[str] = mapped_column(ForeignKey(Member.id), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(240))

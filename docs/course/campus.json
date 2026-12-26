@@ -1,0 +1,42 @@
+{
+  "retrieval": {
+    "examples": 60,
+    "hit_at_3": 0.6166666666666667,
+    "hit_at_5": 0.7,
+    "recall_at_3": 0.2888888888888888,
+    "recall_at_5": 0.37499999999999994,
+    "mrr": 0.4211507936507936,
+    "article_hit_at_3": 0.7,
+    "article_hit_at_5": 0.75,
+    "article_recall_at_3": 0.24722222222222232,
+    "article_recall_at_5": 0.2833333333333334,
+    "article_mrr": 0.5897619047619046
+  },
+  "rerank": {
+    "examples": 60,
+    "hit_at_1": 0.9833333333333333,
+    "hit_at_3": 0.9833333333333333,
+    "mrr": 0.9833333333333333,
+    "ndcg_at_5": 0.9977267278792966,
+    "ndcg_at_10": 0.9977267278792966
+  },
+  "planner": {
+    "examples": 60,
+    "accuracy": 1.0,
+    "by_action": {
+      "answer": 1.0,
+      "clarify": 1.0,
+      "deny": 1.0,
+      "execute_tool": 1.0,
+      "retrieve_more": 1.0
+    }
+  },
+  "answer": {
+    "examples": 60,
+    "citation_coverage": 1.0,
+    "fact_coverage": 0.9833333333333333,
+    "no_overcite_rate": 1.0,
+    "completeness_rate": 0.9833333333333333,
+    "faithfulness_rate": 0.9833333333333333
+  }
+}

@@ -353,3 +353,62 @@ def test_edit_unlisted_details_keeps_previous_order_and_catches_stale_price(mark
     )
     assert c.post(path + "/buy", headers=newcomer, json=BUY).status_code == 409
     assert catalog(c, newcomer)["me"]["credits"] == 100
+
+
+def test_moderation_and_seller_stats(market, monkeypatch):
+    c, _ = market
+    admin, seller, buyer = [register(c, name) for name in ("moderator", "seller", "buyer")]
+    uid = catalog(c, admin)["me"]["id"]
+    monkeypatch.setattr(get_settings(), "market_admin_id", uid)
+    path, pid = publish(c, seller)
+    assert c.get("/market/admin", headers=buyer).status_code == 403
+    assert c.put(path + "/report", headers=buyer, json={"reason": "内容有误"}).is_success
+    assert c.post(path + "/buy", headers=buyer, json=BUY).is_success
+    assert catalog(c, seller)["packs"][0]["sold"] == 1
+    data = c.get("/market/admin", headers=admin).json()
+    assert data["credits"] == 30 and data["orders"] == 1
+    assert "password" not in str(data) and BODY not in str(data)
+    assert data["packs"][0]["flags"] == ["内容有误"]
+    check = f"/market/admin/packs/{pid}?version=1"
+
+    def decide(url, blocked=True, headers=admin):
+        return c.put(url, headers=headers, json={"blocked": blocked})
+
+    assert decide(check, headers=seller).status_code == 403
+    assert decide(check).is_success
+    assert not catalog(c, seller)["packs"][0]["listed"]
+    assert c.get(path, headers=buyer).is_success
+    listing = {"listed": True, "version": 1}
+    assert c.put(path + "/listing", headers=seller, json=listing).status_code == 409
+    assert decide(check, False).is_success
+    assert c.put(path + "/listing", headers=seller, json=listing).is_success
+    assert c.get("/market/admin", headers=admin).json()["packs"][0]["flags"] == []
+    member = "/market/admin/members/"
+    assert decide(member + uid).status_code == 409
+    url = member + catalog(c, buyer)["me"]["id"]
+    assert decide(url).is_success
+    assert c.get("/market/catalog", headers=buyer).status_code == 401
+    credentials = {**CREDENTIALS, "name": "buyer"}
+    assert c.post("/market/login", json=credentials).status_code == 403
+    assert decide(url, False).is_success
+    assert c.post("/market/login", json=credentials).is_success
+
+
+def test_one_retry_and_bad_citation(market, monkeypatch):
+    c, _ = market
+    user = register(c, "reader")
+    search = Mock(
+        side_effect=[
+            [],
+            [{"doc_id": "C1", "snippet": "东门", "title": "地点", "source": "查询", "score": 1}],
+        ]
+    )
+    monkeypatch.setattr("app.planner.market.campus_evidence", search)
+    monkeypatch.setattr(get_settings(), "openai_api_key", "test")
+    monkeypatch.setattr("app.market.routes.build_answer", lambda _: "错引 [C8] 参考证据：")
+    response = c.post(
+        "/market/ask", headers=user, json={"query": "请问饭堂？", "mode": "campus", "ai": True}
+    ).json()
+    assert search.call_count == 2 and search.call_args.args == ("食堂",)
+    assert response["answer"] == "[C1] 东门"
+    assert "引用异常" in response["steps"][-1]

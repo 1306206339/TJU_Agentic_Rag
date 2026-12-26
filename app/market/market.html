@@ -359,6 +359,76 @@
       summary {
         cursor: pointer;
       }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+        gap: 12px;
+        margin: 16px 0;
+      }
+      .metrics h2 {
+        font-size: 30px;
+        color: var(--teal);
+      }
+      .metrics .panel {
+        border-top: 3px solid #60b69c;
+      }
+      .network {
+        position: relative;
+        height: 340px;
+        background: radial-gradient(#cfe6dc 1px, transparent 1px) 0 0/16px 16px;
+      }
+      .network svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .network button {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        max-width: 29%;
+        font-size: 13px;
+        padding: 9px 6px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #view,
+      .two > *,
+      .panel {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      nav {
+        gap: 4px 18px;
+      }
+      nav button {
+        padding: 9px 2px;
+      }
+      #view > h2,
+      #view > details {
+        margin: 20px 0 10px;
+      }
+      article {
+        transition: box-shadow 0.2s;
+      }
+      article:hover {
+        box-shadow: 0 10px 30px #153e3912;
+      }
+      @media (max-width: 640px) {
+        nav {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 4px;
+        }
+        nav button {
+          font-size: 14px;
+        }
+        .two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
     </style>
   </head>
   <body>
@@ -427,11 +497,21 @@
       <div id="body" style="margin-top: 16px"></div>
     </dialog>
     <div id="notice" role="status"></div>
+    <script src="./market/workspace.js"></script>
     <script src="./market/study.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       const base = location.pathname.replace(/\/$/, "");
-      const tabs = ["记忆商城", "我的书架", "记忆问答", "我的发布", "交易记录", "书架自测"];
+      const tabs = [
+        "记忆商城",
+        "我的书架",
+        "记忆问答",
+        "我的发布",
+        "交易记录",
+        "书架自测",
+        "记忆图谱",
+        "购物车与收藏",
+      ];
       let token = sessionStorage.getItem("marketToken"),
         state,
         local = new Map(),
@@ -891,6 +971,9 @@
             node("p", "将支付 " + p.price + " 积分给 " + p.author + "。购买后可反复下载，包含后续版本。"),
             button("确认支付 " + p.price + " 积分", async () => {
               await api("/packs/" + p.id + "/buy", { price: p.price, version: p.version });
+              const d = preferences();
+              d.cart = d.cart.filter((id) => id !== p.id);
+              savePrefs(d);
               $("modal").close();
               await refresh(1);
               await download(p);
@@ -1029,6 +1112,8 @@
           actions.append(
             p.owned || p.mine ? button("到书架", () => render(1), "soft") : button("购买", () => purchase(p)),
           );
+        if (tab === 0 || tab === 7) shopActions(p, n);
+        if (tab === 3) n.append(node("small", p.held ? "管理员已暂停销售" : "已售 " + p.sold + " 份"));
         if (tab !== 1) footer.append(node("b", p.price + " 积分"));
         footer.append(actions);
         n.append(footer);
@@ -1090,18 +1175,27 @@
           if (word.length === 1) tokens.add(word);
           for (let i = 1; i < word.length; i++) tokens.add(word.slice(i - 1, i + 1));
         }
-        const result = [];
+        const result = [],
+          usage = preferences().usage;
         for (const p of packs)
           p.facts.forEach((f, index) => {
             const content = (f.topic + " " + f.text).toLowerCase();
             const count = [...tokens].filter((t) => content.includes(t)).length;
             const similarity = vectors.get(p.id + ":" + index) || 0;
             const score = count / Math.max(1, tokens.size) + similarity;
-            if (count || similarity >= 0.46)
-              result.push({ score, hit: { pack_id: p.id, version: p.version, index } });
+            if (count || similarity >= 0.46) {
+              const hit = { pack_id: p.id, version: p.version, index };
+              result.push({
+                score: score + strength(usage[useKey(hit)]) / 1000,
+                hit,
+                key: Study.normalize(f.text),
+              });
+            }
           });
+        const seen = new Set();
         return result
           .sort((a, b) => b.score - a.score)
+          .filter((r) => !seen.has(r.key) && seen.add(r.key))
           .slice(0, 5)
           .map((r) => r.hit);
       }
@@ -1210,6 +1304,19 @@
                 query,
                 scores,
               );
+              if (!hits.length) {
+                const rewrite = expandTerms(query);
+                if (rewrite !== query) {
+                  hits = rank(
+                    current.filter(
+                      (p) => p.enabled && enabled.some((o) => o.id === p.id && o.version === p.version),
+                    ),
+                    rewrite,
+                    [],
+                  );
+                  method += " · 同义词复查";
+                }
+              }
               const byId = new Map(current.map((p) => [p.id, p]));
               if (follows && !hits.length) {
                 hits = turns.at(-1).hits.filter((h) => {
@@ -1256,6 +1363,20 @@
             out.replaceChildren(node("span", summary, "pill"), node("h3", question));
             if (follows) out.append(node("small", "接着问 · " + turns.at(-1).anchor));
             out.append(node("div", answer));
+            const trace = node("details");
+            trace.append(
+              node("summary", "查看检索与核验过程"),
+              node(
+                "p",
+                [
+                  ...(scope === "campus" ? [] : [method + "匹配 " + hits.length + " 条"]),
+                  ...(result.steps || []),
+                  "本机保留 " + privateEvidence.length + " 条",
+                ].join(" → "),
+              ),
+            );
+            out.append(trace);
+            if (hits.length) learn(hits);
             for (const item of result.evidence) {
               const details = node("details");
               details.append(
@@ -1305,7 +1426,9 @@
         }
         tab = next;
         $("tabs").replaceChildren(
-          ...tabs.map((t, i) => button(t, () => refresh(i), i === tab ? "active" : "")),
+          ...[...tabs, ...(state.me.admin ? ["管理后台"] : [])].map((t, i) =>
+            button(t, () => refresh(i), i === tab ? "active" : ""),
+          ),
         );
         const view = $("view");
         view.replaceChildren();
@@ -1317,6 +1440,24 @@
           ...Array.from(local.values()).filter((p) => p.personal),
           ...state.packs.filter((p) => p.mine || p.owned),
         ];
+        if (tab === 6) {
+          view.append(
+            atlas(
+              owned
+                .map((o) => local.get(o.id))
+                .filter((p) => p?.enabled && owned.some((o) => o.id === p.id && o.version === p.version)),
+            ),
+          );
+          return;
+        }
+        if (tab === 7) {
+          view.append(basket());
+          return;
+        }
+        if (tab === 8) {
+          adminPanel(view).catch(report);
+          return;
+        }
         if (tab === 5) {
           view.append(quizView(owned));
           return;
@@ -1327,6 +1468,18 @@
         }
         const heading = box("spread", node("h2", tabs[tab]));
         view.append(heading);
+        if (tab === 3 || tab === 4) {
+          const sales = state.orders.filter((o) => o.sale);
+          view.append(
+            stats({
+              发布数量: state.packs.filter((p) => p.mine).length,
+              售出份数: sales.length,
+              "累计收入（积分）": sales.reduce((a, o) => a + o.amount, 0),
+              购买份数: state.orders.length - sales.length,
+            }),
+          );
+          view.append(node("small", "我的账号 ID · " + state.me.id));
+        }
         if (tab === 4) {
           const list = box("stack");
           list.style.marginTop = "18px";
@@ -1354,7 +1507,7 @@
         search.placeholder = "搜索名称、简介或作者";
         search.type = "search";
         const category = choose("筛选分类", ["全部分类", ...state.categories]);
-        const sort = choose("排序", ["最新创建", "为我推荐", "评分优先", "低价优先"]);
+        const sort = choose("排序", ["最新创建", "为我推荐", "评分优先", "低价优先", "销量榜"]);
         const interests = new Set(
           owned.filter((p) => p.owned && p.category !== "其他").map((p) => p.category),
         );
@@ -1396,6 +1549,7 @@
           }
           if (sort.value === "为我推荐") results.sort((a, b) => priority(b) - priority(a));
           if (sort.value === "评分优先") results.sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
+          if (sort.value === "销量榜") results.sort((a, b) => b.sold - a.sold);
           if (sort.value === "低价优先") results.sort((a, b) => a.price - b.price);
           grid.replaceChildren(...results.map(card));
           empty.hidden = !!results.length;

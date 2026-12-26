@@ -37,6 +37,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+course = ["playwright>=1.50", "python-pptx>=1.0"]
 dev = [
   "pytest>=8.2.0",
   "pytest-cov>=5.0.0",

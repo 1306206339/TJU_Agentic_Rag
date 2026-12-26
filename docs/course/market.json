@@ -1,0 +1,183 @@
+{
+  "examples": 12,
+  "top1_correct": {
+    "keyword": 6,
+    "agent": 12,
+    "vector": 10,
+    "hybrid": 9
+  },
+  "rows": [
+    {
+      "keyword": 0,
+      "agent": 0,
+      "vector": 0,
+      "hybrid": 0,
+      "keyword_ms": 0.9000000953674316,
+      "agent_ms": 0.9000000953674316,
+      "embedding_and_rank_ms": 1617.1999999284744
+    },
+    {
+      "keyword": 1,
+      "agent": 1,
+      "vector": 1,
+      "hybrid": 1,
+      "keyword_ms": 0.20000004768371582,
+      "agent_ms": 0.20000004768371582,
+      "embedding_and_rank_ms": 45.89999997615814
+    },
+    {
+      "keyword": 2,
+      "agent": 2,
+      "vector": 2,
+      "hybrid": 2,
+      "keyword_ms": 0.20000004768371582,
+      "agent_ms": 0.20000004768371582,
+      "embedding_and_rank_ms": 33.59999990463257
+    },
+    {
+      "keyword": -1,
+      "agent": 3,
+      "vector": 3,
+      "hybrid": 3,
+      "keyword_ms": 0,
+      "agent_ms": 0.20000004768371582,
+      "embedding_and_rank_ms": 28.399999976158142
+    },
+    {
+      "keyword": -1,
+      "agent": 4,
+      "vector": 4,
+      "hybrid": 4,
+      "keyword_ms": 0,
+      "agent_ms": 0.19999992847442627,
+      "embedding_and_rank_ms": 27.600000023841858
+    },
+    {
+      "keyword": -1,
+      "agent": 5,
+      "vector": 3,
+      "hybrid": -1,
+      "keyword_ms": 0,
+      "agent_ms": 0,
+      "embedding_and_rank_ms": 26.799999952316284
+    },
+    {
+      "keyword": -1,
+      "agent": 6,
+      "vector": 6,
+      "hybrid": -1,
+      "keyword_ms": 0,
+      "agent_ms": 0.10000002384185791,
+      "embedding_and_rank_ms": 26.800000071525574
+    },
+    {
+      "keyword": -1,
+      "agent": 7,
+      "vector": 4,
+      "hybrid": -1,
+      "keyword_ms": 0.09999990463256836,
+      "agent_ms": 0.19999992847442627,
+      "embedding_and_rank_ms": 31.300000071525574
+    },
+    {
+      "keyword": -1,
+      "agent": 8,
+      "vector": 8,
+      "hybrid": 8,
+      "keyword_ms": 0,
+      "agent_ms": 0.09999990463256836,
+      "embedding_and_rank_ms": 27.800000071525574
+    },
+    {
+      "keyword": 9,
+      "agent": 9,
+      "vector": 9,
+      "hybrid": 9,
+      "keyword_ms": 0,
+      "agent_ms": 0,
+      "embedding_and_rank_ms": 31.899999976158142
+    },
+    {
+      "keyword": 10,
+      "agent": 10,
+      "vector": 10,
+      "hybrid": 10,
+      "keyword_ms": 0,
+      "agent_ms": 0,
+      "embedding_and_rank_ms": 33.10000002384186
+    },
+    {
+      "keyword": 11,
+      "agent": 11,
+      "vector": 11,
+      "hybrid": 11,
+      "keyword_ms": 0,
+      "agent_ms": 0,
+      "embedding_and_rank_ms": 37.300000071525574
+    }
+  ],
+  "model": {
+    "status": "ok",
+    "model": "qwen2",
+    "parameters": 494032768,
+    "scores": {
+      "direct": {
+        "answers": [
+          "星桥读书会",
+          "北岸活动室编号为102。",
+          "答疑时间",
+          "东西丢失",
+          "图书馆",
+          "博物馆",
+          "网络不通",
+          "DNS",
+          "食堂",
+          "北京画院",
+          "机器人协会",
+          "1000米"
+        ],
+        "correct": 0,
+        "wrong_nonempty": 12,
+        "batch_ms": 3112
+      },
+      "keyword": {
+        "answers": [
+          "银杏",
+          "B321",
+          "周四",
+          "东西丢失",
+          "图书馆",
+          "博物馆",
+          "网络不通",
+          "DNS",
+          "食堂",
+          "东塔",
+          "林澄",
+          "5公里"
+        ],
+        "correct": 5,
+        "wrong_nonempty": 7,
+        "batch_ms": 2257
+      },
+      "agent": {
+        "answers": [
+          "银杏",
+          "B321",
+          "周四",
+          "青楼",
+          "借阅上限是七册",
+          "九点",
+          "网络故障",
+          "DNS",
+          "食堂",
+          "东塔",
+          "林澄",
+          "5公里"
+        ],
+        "correct": 7,
+        "wrong_nonempty": 5,
+        "batch_ms": 2618
+      }
+    }
+  }
+}

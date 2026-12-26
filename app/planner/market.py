@@ -110,6 +110,26 @@ def plan_sources(query: str, mode: str, memories: list[dict]) -> dict:
             mode = "memory"
     if mode == "campus":
         memories = []
-    campus = campus_evidence(query) if mode in {"campus", "both"} else []
+    steps = [{"campus": "查询公开校园资料", "both": "联合查询", "memory": "核对书架授权"}[mode]]
+    campus = []
+    if mode in {"campus", "both"}:
+        campus = campus_evidence(query)
+        if not campus:
+            simplified = re.sub(r"请问|我想知道|麻烦|能否|一下|[？?。]", "", query).strip()
+            for word, alias in (
+                ("开馆", "开放时间"),
+                ("丢了", "失物招领"),
+                ("饭堂", "食堂"),
+                ("空教室", "自习室"),
+            ):
+                if word in simplified:
+                    simplified = simplified.replace(word, alias)
+                    break
+            if simplified and simplified != query:
+                steps.append("校园证据不足，改写后复查一次")
+                campus = campus_evidence(simplified)
+        steps.append(f"校园公开来源 {len(campus)} 条")
+
     selected = [e for pair in zip_longest(memories, campus) for e in pair if e][:5]
-    return {"route": mode, "evidence": selected}
+    steps.append("核验来源编号" if selected else "没有有效证据，停止生成")
+    return {"route": mode, "evidence": selected, "steps": steps}

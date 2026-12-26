@@ -1,4 +1,5 @@
 import hashlib
+import re
 import secrets
 import time
 from pathlib import Path
@@ -17,7 +18,18 @@ from app.agent.answering import build_answer
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.market.extract import extract
-from app.market.models import Login, Member, Pack, PackTopic, Purchase, Review, Sample
+from app.market.models import (
+    Hold,
+    Login,
+    Member,
+    Pack,
+    PackTopic,
+    Purchase,
+    Report,
+    Review,
+    Sample,
+    Suspension,
+)
 from app.planner.market import plan_sources
 
 DB = Annotated[Session, Depends(get_db)]
@@ -34,6 +46,11 @@ router = APIRouter(prefix="/market", tags=["market"], dependencies=[Depends(no_c
 @router.get("", response_class=HTMLResponse)
 def page():
     return Path(__file__).with_name("market.html").read_text(encoding="utf-8")
+
+
+@router.get("/workspace.js", include_in_schema=False)
+def workspace_script():
+    return FileResponse(Path(__file__).with_name("workspace.js"), media_type="text/javascript")
 
 
 @router.get("/study.js", include_in_schema=False)
@@ -97,6 +114,8 @@ def login(payload: Credentials, db: DB):
     member = db.scalar(select(Member).where(Member.name == payload.name))
     if not member or not passwords.verify(payload.password, member.password_hash):
         raise HTTPException(401, "用户名或密码错误")
+    if db.get(Suspension, member.id):
+        raise HTTPException(403, "账号已停用")
     return new_login(db, member)
 
 
@@ -111,6 +130,8 @@ def current_user(db: DB, digest: Digest):
     session = db.get(Login, digest)
     if not session or session.expires <= time.time():
         raise HTTPException(401, "登录已过期，请重新登录")
+    if db.get(Suspension, session.member_id):
+        raise HTTPException(403, "账号已停用")
     return session.member_id
 
 
@@ -156,6 +177,8 @@ def catalog(db: DB, user: User):
             .where(Purchase.buyer == user)
         )
     }
+    sold = dict(db.execute(select(Purchase.pack_id, func.count()).group_by(Purchase.pack_id)).all())
+    held = set(db.scalars(select(Hold.pack_id)))
     rows = db.execute(
         select(Pack, Member.name, PackTopic.category, Sample.excerpt)
         .outerjoin(
@@ -169,7 +192,12 @@ def catalog(db: DB, user: User):
         .order_by(Pack.created.desc())
     )
     return {
-        "me": {"id": user, "name": me.name, "credits": me.credits},
+        "me": {
+            "id": user,
+            "name": me.name,
+            "credits": me.credits,
+            "admin": user == get_settings().market_admin_id,
+        },
         "categories": get_args(Category),
         "ai_available": bool(get_settings().openai_api_key),
         "semantic_available": all((ASSETS / f).is_file() for f in MODEL_FILES),
@@ -180,6 +208,8 @@ def catalog(db: DB, user: User):
                 "description": p.description,
                 "author": name,
                 "mine": p.author == user,
+                "sold": sold.get(p.id, 0),
+                "held": p.id in held,
                 "owned": p.id in owned,
                 "price": p.price,
                 "count": p.count,
@@ -263,6 +293,8 @@ def download(pack_id: str, db: DB, user: User):
 @router.delete("/packs/{pack_id}")
 def discard(pack_id: str, version: int, db: DB, user: User):
     require_pack(db, pack_id, user, author_only=True)
+    for table in (Report, Hold):
+        db.execute(delete(table).where(table.pack_id == pack_id))
     result = db.execute(
         delete(Pack)
         .where(
@@ -333,6 +365,9 @@ def listing(pack_id: str, payload: Listing, db: DB, user: User):
     )
     if not result.rowcount:
         raise HTTPException(409, "版本已变化，请刷新后重试")
+    if payload.listed and db.get(Hold, pack_id):
+        db.rollback()
+        raise HTTPException(409, "管理员已暂停此商品，请等待复核")
     db.execute(delete(Sample).where(Sample.pack_id == pack_id))
     if sample:
         db.add(Sample(pack_id=pack_id, version=payload.version, excerpt=sample))
@@ -509,6 +544,112 @@ def ask(payload: Question, db: DB, user: User):
                 "selected_evidence_ids": [e["doc_id"] for e in evidence],
             }
         )
+        ids = {e["doc_id"] for e in evidence}
+        cited = set(re.findall(r"\[([CM]\d+)\]", answer))
+        if not cited.issubset(ids) or "参考证据：" not in answer:
+            result["steps"].append("引用异常，改为原文")
+            answer = "\n\n".join(f"[{e['doc_id']}] {e['snippet']}" for e in evidence)
+        else:
+            result["steps"].append("已检查引用编号范围")
     else:
         answer = "\n\n".join(f"[{e['doc_id']}] {e['snippet']}" for e in evidence)
     return {**result, "answer": answer}
+
+
+class Complaint(BaseModel):
+    reason: str = Field(min_length=1, max_length=240, pattern=r"\S")
+
+
+@router.put("/packs/{pack_id}/report")
+def flag(pack_id: str, payload: Complaint, db: DB, user: User):
+    pack = db.get(Pack, pack_id)
+    if not pack or not pack.listed or pack.author == user:
+        raise HTTPException(403, "只能举报他人上架的商品")
+    db.merge(Report(pack_id=pack_id, reporter=user, reason=payload.reason.strip()))
+    db.commit()
+    return {"ok": True}
+
+
+def require_admin(user: User):
+    if user != get_settings().market_admin_id:
+        raise HTTPException(403, "需要管理员权限")
+    return user
+
+
+Admin = Annotated[str, Depends(require_admin)]
+
+
+@router.get("/admin")
+def overview(db: DB, admin: Admin):
+    suspended = set(db.scalars(select(Suspension.member_id)))
+    holds = set(db.scalars(select(Hold.pack_id)))
+    flags = {}
+    for r in db.scalars(select(Report)):
+        flags.setdefault(r.pack_id, []).append(r.reason)
+    orders, total = db.execute(select(func.count(Purchase.id), func.sum(Purchase.amount))).one()
+    return {
+        "orders": orders,
+        "credits": total or 0,
+        "members": [
+            {"id": m.id, "name": m.name, "disabled": m.id in suspended}
+            for m in db.execute(select(Member.id, Member.name))
+        ],
+        "packs": [
+            {
+                "id": p.id,
+                "title": p.title,
+                "description": p.description,
+                "version": p.version,
+                "listed": p.listed,
+                "held": p.id in holds,
+                "flags": flags.get(p.id, []),
+                "author": name,
+                "count": p.count,
+            }
+            for p, name in db.execute(
+                select(Pack, Member.name)
+                .join(Member, Pack.author == Member.id)
+                .options(defer(Pack.facts))
+            )
+            if p.listed or p.id in holds or p.id in flags
+        ],
+    }
+
+
+class Decision(BaseModel):
+    blocked: bool
+
+
+@router.put("/admin/members/{member_id}")
+def moderate_member(member_id: str, decision: Decision, db: DB, admin: Admin):
+    if member_id == admin or not db.get(Member, member_id):
+        raise HTTPException(409, "账号不存在或为管理员本人")
+    if decision.blocked:
+        db.merge(Suspension(member_id=member_id))
+        db.execute(delete(Login).where(Login.member_id == member_id))
+    else:
+        db.execute(delete(Suspension).where(Suspension.member_id == member_id))
+    db.commit()
+    return {"ok": True}
+
+
+@router.put("/admin/packs/{pack_id}")
+def moderate_pack(pack_id: str, version: int, decision: Decision, db: DB, admin: Admin):
+    pack = db.scalar(
+        select(Pack).where(Pack.id == pack_id, Pack.version == version).with_for_update()
+    )
+    if not pack or not (
+        pack.listed
+        or db.get(Hold, pack_id)
+        or db.scalar(select(Report.reporter).where(Report.pack_id == pack_id))
+    ):
+        raise HTTPException(409, "商品状态已变化，请刷新")
+    if decision.blocked:
+        pack.listed = False
+        db.merge(Hold(pack_id=pack_id))
+        db.execute(delete(Sample).where(Sample.pack_id == pack_id))
+    else:
+        db.execute(delete(Hold).where(Hold.pack_id == pack_id))
+        db.execute(delete(Report).where(Report.pack_id == pack_id))
+    db.commit()
+    return {"ok": True}

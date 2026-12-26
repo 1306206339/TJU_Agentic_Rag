@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     llm_intent_timeout_seconds: float = Field(default=8.0, alias="LLM_INTENT_TIMEOUT_SECONDS")
     llm_intent_confidence_threshold: float = Field(default=0.7, alias="LLM_INTENT_CONFIDENCE_THRESHOLD")
     enable_llm_multi_query: bool = Field(default=False, alias="ENABLE_LLM_MULTI_QUERY")
+    market_admin_id: str = Field(default="", alias="MARKET_ADMIN_ID")
     openai_model: str = Field(default="gpt-5-mini", alias="OPENAI_MODEL")
     llm_planner_timeout_seconds: float = Field(default=20.0, alias="LLM_PLANNER_TIMEOUT_SECONDS")
     llm_multi_query_max_queries: int = Field(default=3, alias="LLM_MULTI_QUERY_MAX_QUERIES")
